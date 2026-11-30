@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
     '';
 
   return {
+    base: '/Admin-panel-cloud/',
     define: resolvedMapsKey
       ? {
           'import.meta.env.VITE_GOOGLE_MAPS_API_KEY':
@@ -38,8 +39,8 @@ export default defineConfig(({ mode }) => {
           background_color: '#060911',
           display: 'standalone',
           orientation: 'any',
-          start_url: '/',
-          scope: '/',
+          start_url: '/Admin-panel-cloud/',
+          scope: '/Admin-panel-cloud/',
           categories: ['business', 'productivity'],
           icons: [
             {
