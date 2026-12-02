@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { db } from '../firebase';
+import { updateAdminDocument } from '../cloudflareAdminApi';
 import {
   AdminState,
   SettlementRecord,
@@ -137,7 +137,7 @@ export const SmartAutoSettlePanel: React.FC<SmartAutoSettlePanelProps> = ({
         updatedAt: Date.now(),
         updatedBy: adminEmail,
       };
-      await db.ref('admin/smartAutoSettleConfig').update(payload);
+      await updateAdminDocument('admin/smartAutoSettleConfig', payload as unknown as Record<string, unknown>);
       await logSecurityEvent({
         eventType: 'POLICY_UPDATED',
         actorEmail: adminEmail,
