@@ -1981,16 +1981,6 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                         }
                       />
                     </div>
-                    {!riderForm.approved && !riderForm.suspended && (
-                      <button
-                        type="button"
-                        className="btn btn-success"
-                        style={{ width: '100%', marginTop: '1rem' }}
-                        onClick={handleApproveRiderNow}
-                      >
-                        ✅ Approve Rider Now
-                      </button>
-                    )}
                     <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
                       <button
                         type="submit"
@@ -2361,6 +2351,16 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                         }
                       />
                     </div>
+                    {!riderForm.approved && !riderForm.suspended && (
+                      <button
+                        type="button"
+                        className="btn btn-success"
+                        style={{ width: '100%', marginTop: '1rem' }}
+                        onClick={handleApproveRiderNow}
+                      >
+                        ✅ Approve Rider Now
+                      </button>
+                    )}
                     <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
                       <button
                         type="submit"
