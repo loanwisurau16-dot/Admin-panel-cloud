@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { db } from '../firebase';
+import { adminAction } from '../cloudflareAdminApi';
 import { getAdminToken, CLOUDFLARE_API_BASE } from '../cloudflareAuth';
 import {
   AdminState,
@@ -322,48 +322,18 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
     }
 
     const { type, targetId, amount } = disbursalTarget;
-    if (type === 'RIDER') {
-      db.ref(`riderPayouts/${targetId}`)
-        .update({
-          status: 'PAID',
-          adminRef: utr,
-          mode: disbursalMode,
-          updatedAt: Date.now(),
-        })
-        .then(() => {
-          onCloseDisbursal();
-          onToast(`🎉 ₹${amount.toFixed(0)} Rider Payout settled!`, 'success');
-        });
-    } else if (type === 'STORE') {
-      db.ref(`storePayouts/${targetId}`)
-        .update({
-          status: 'PAID',
-          adminRef: utr,
-          mode: disbursalMode,
-          updatedAt: Date.now(),
-        })
-        .then(() => {
-          onCloseDisbursal();
-          onToast(`🎉 ₹${amount.toFixed(0)} Store Payout settled!`, 'success');
-        });
-    } else if (type === 'DIRECT_STORE') {
-      const store = state.restaurants[targetId] || {};
-      db.ref('storePayouts')
-        .push({
-          storeId: targetId,
-          storeName: store.name || 'Store',
-          storePhone: store.phone || '',
-          storeUpiId: store.upiId || 'CASH',
-          amount: Number(amount.toFixed(2)),
-          status: 'PAID',
-          adminRef: utr,
-          mode: disbursalMode,
-          createdAt: Date.now(),
-        })
-        .then(() => {
-          onCloseDisbursal();
-          onToast(`🎉 ₹${amount.toFixed(0)} direct payout settled!`, 'success');
-        });
+    try {
+      if (type === 'RIDER') {
+        await adminAction('payout-update', { kind: 'rider', payoutId: targetId, status: 'PAID', reference: utr, adminNote: disbursalMode });
+      } else if (type === 'STORE') {
+        await adminAction('payout-update', { kind: 'store', payoutId: targetId, status: 'PAID', reference: utr, adminNote: disbursalMode });
+      } else {
+        await adminAction('store-payout-create', { storeId: targetId, amount, reference: utr, mode: disbursalMode });
+      }
+      onCloseDisbursal();
+      onToast(`🎉 ₹${amount.toFixed(0)} ${type === 'RIDER' ? 'Rider' : 'Store'} Payout settled!`, 'success');
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'Payout update failed.', 'danger');
     }
   };
 
@@ -388,19 +358,11 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
   const handleSaveCustomer = (e: React.FormEvent) => {
     e.preventDefault();
     if (!manageCustomerUid) return;
-    db.ref(`customers/${manageCustomerUid}`)
-      .update({
-        name: sanitizeText(custForm.name.trim()),
-        phone: custForm.phone.trim(),
-        address: sanitizeText(custForm.address.trim()),
-        adminNote: sanitizeText(custForm.adminNote.trim()),
-        blocked: custForm.blocked,
-        updatedAt: Date.now(),
-      })
-      .then(() => {
-        onCloseManageCustomer();
-        onToast('Customer account updated!', 'success');
-      });
+    void adminAction('customer-update', {
+      customerId: manageCustomerUid,
+      value: { name: sanitizeText(custForm.name.trim()), phone: custForm.phone.trim(), blocked: custForm.blocked },
+    }).then(() => { onCloseManageCustomer(); onToast('Customer account updated!', 'success'); })
+      .catch((error) => onToast(error instanceof Error ? error.message : 'Customer update failed.', 'danger'));
   };
 
   const handleAdjustWallet = (mode: 'CREDIT' | 'DEBIT') => {
@@ -413,25 +375,9 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
       onToast('Enter valid amount!', 'danger');
       return;
     }
-    db.ref(`customers/${manageCustomerUid}/walletBalance`)
-      .transaction((bal: number | null) => {
-        const cur = Number(bal || 0);
-        return mode === 'CREDIT' ? cur + amt : Math.max(0, cur - amt);
-      })
-      .then(() => {
-        db.ref(`walletTransactions/${manageCustomerUid}`).push({
-          type: mode,
-          amount: amt,
-          note: reason,
-          createdAt: Date.now(),
-        });
-        setWalletAdjAmt('');
-        setWalletAdjReason('');
-        onToast(
-          `✅ Wallet ${mode === 'CREDIT' ? 'Credited' : 'Debited'} ₹${amt}!`,
-          'success'
-        );
-      });
+    void adminAction('wallet-adjust', { customerId: manageCustomerUid, kind: mode, amount: amt, reason })
+      .then(() => { setWalletAdjAmt(''); setWalletAdjReason(''); onToast(`✅ Wallet ${mode === 'CREDIT' ? 'Credited' : 'Debited'} ₹${amt}!`, 'success'); })
+      .catch((error) => onToast(error instanceof Error ? error.message : 'Wallet adjustment failed.', 'danger'));
   };
 
   const handleSaveRider = async (e: React.FormEvent) => {
@@ -551,24 +497,15 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
     if (!manageStoreUid) return;
     const lat = Number(storeForm.lat || 26.4524);
     const lng = Number(storeForm.lng || 89.9723);
-    db.ref(`restaurants/${manageStoreUid}`)
-      .update({
-        name: sanitizeText(storeForm.name.trim()),
-        phone: storeForm.phone.trim(),
-        cuisine: sanitizeText(storeForm.cuisine.trim()),
-        upiId: storeForm.upiId.trim(),
-        hours: sanitizeText(storeForm.hours.trim()),
-        imageUrl: storeForm.imageUrl.trim(),
-        lat,
-        lng,
-        locationLink: `https://www.google.com/maps?q=${lat},${lng}`,
-        address: sanitizeText(storeForm.address.trim()),
-        adminNote: sanitizeText(storeForm.adminNote.trim()),
-        approved: storeForm.approved,
-        isOpen: storeForm.isOpen,
-        suspended: storeForm.suspended,
-      })
-      .then(() => onToast('Store profile updated by Admin!', 'success'));
+    void adminAction('store-update', { storeId: manageStoreUid, value: {
+      name: sanitizeText(storeForm.name.trim()), phone: storeForm.phone.trim(),
+      cuisine: sanitizeText(storeForm.cuisine.trim()), upiId: storeForm.upiId.trim(),
+      hours: sanitizeText(storeForm.hours.trim()), imageUrl: storeForm.imageUrl.trim(),
+      lat, lng, locationLink: `https://www.google.com/maps?q=${lat},${lng}`,
+      address: sanitizeText(storeForm.address.trim()), adminNote: sanitizeText(storeForm.adminNote.trim()),
+      approved: storeForm.approved, isOpen: storeForm.isOpen, suspended: storeForm.suspended,
+    }}).then(() => onToast('Store profile updated by Admin!', 'success'))
+      .catch((error) => onToast(error instanceof Error ? error.message : 'Store update failed.', 'danger'));
   };
 
   const handleSaveProduct = (e: React.FormEvent) => {
@@ -605,19 +542,13 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
       payload.stockQty = parsedStock;
     }
     if (itemId) {
-      db.ref(`menus/${storeId}/${itemId}`)
-        .update(payload)
-        .then(() => {
-          setProductModalState(null);
-          onToast('Product updated!', 'success');
-        });
+      void adminAction('product-save', { storeId, productId: itemId, value: payload as unknown as Record<string, unknown> })
+        .then(() => { setProductModalState(null); onToast('Product updated!', 'success'); })
+        .catch((error) => onToast(error instanceof Error ? error.message : 'Product update failed.', 'danger'));
     } else {
-      db.ref(`menus/${storeId}`)
-        .push(payload)
-        .then(() => {
-          setProductModalState(null);
-          onToast('Product added!', 'success');
-        });
+      void adminAction('product-save', { storeId, value: payload as unknown as Record<string, unknown> })
+        .then(() => { setProductModalState(null); onToast('Product added!', 'success'); })
+        .catch((error) => onToast(error instanceof Error ? error.message : 'Product add failed.', 'danger'));
     }
   };
 
@@ -629,9 +560,9 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
       confirmLabel: 'Delete',
       confirmVariant: 'danger',
       onConfirm: () => {
-        db.ref(`menus/${storeId}/${itemId}`)
-          .remove()
-          .then(() => onToast('Product deleted.', 'danger'));
+        void adminAction('product-delete', { productId: itemId })
+          .then(() => onToast('Product deleted.', 'danger'))
+          .catch((error) => onToast(error instanceof Error ? error.message : 'Product delete failed.', 'danger'));
       },
     });
   };
@@ -1224,8 +1155,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                   updates[`orders/${orderId}/updatedAt`] = now;
                 });
 
-                db.ref()
-                  .update(updates)
+                Promise.all(eligibleIds.map((orderId) => adminAction('order-update', { orderId, value: { riderId: selectedRiderUid } })))
                   .then(() => {
                     onCloseBulkAssign();
                     onBulkAssigned();
@@ -1804,11 +1734,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                           type="button"
                           className="btn btn-warning btn-sm"
                           onClick={() => {
-                            db.ref(`orders/${detailOrderId}`)
-                              .update({
-                                emergencyAlert: false,
-                                updatedAt: Date.now(),
-                              })
+                            adminAction('order-update', { orderId: detailOrderId, value: { emergencyAlert: false } })
                               .then(() => {
                                 onCloseDetailOrder();
                                 onToast('SOS Alert cleared.', 'info');
@@ -2765,9 +2691,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                                       type="button"
                                       className={`btn btn-sm ${isAvail ? 'btn-success' : 'btn-danger'}`}
                                       onClick={() =>
-                                        db.ref(
-                                          `menus/${manageStoreUid}/${itemId}`
-                                        ).update({ available: !isAvail })
+                                        adminAction('product-availability', { productId: itemId, available: !isAvail })
                                       }
                                     >
                                       {isAvail ? 'In Stock' : 'Out'}
