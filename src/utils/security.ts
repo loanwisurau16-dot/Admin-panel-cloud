@@ -1,4 +1,4 @@
-import { db } from '../firebase';
+import { setAdminDocument } from '../cloudflareAdminApi';
 import {
   AdminState,
   SecurityAuditLogRecord,
@@ -179,9 +179,9 @@ export async function logSecurityEvent(params: {
       severity: params.severity,
       createdAt: Date.now(),
     };
-    await db.ref('admin/securityLogs').push(entry);
+    await setAdminDocument(`admin/securityLogs/${entry.createdAt}_${Math.random().toString(36).slice(2, 8)}`, entry);
   } catch {
-    // Ignore logging errors if Firebase rules temporarily block writes
+    // Audit logging is best-effort; never block the primary admin action.
   }
 }
 
