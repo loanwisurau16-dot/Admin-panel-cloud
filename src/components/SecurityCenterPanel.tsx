@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
-import { db } from '../firebase';
+import { adminAction } from '../cloudflareAdminApi';
 import {
   AdminState,
   SecurityAuditLogRecord,
@@ -263,7 +263,12 @@ export const SecurityCenterPanel: React.FC<SecurityCenterPanelProps> = ({
           updates[`walletRequests/${w.id}/updatedAt`] = now;
         });
 
-        await db.ref().update(updates);
+        await adminAction('fraud-batch-reject', {
+          orderIds: pendingOrders.map((o) => o.id),
+          walletRequestIds: pendingWallets.map((w) => w.id),
+          reason: `Fraud Guard: ${threat.type === 'DUPLICATE_UTR' ? 'Duplicate' : 'Invalid'} UTR (${threat.utr || 'N/A'})`,
+          utr: threat.utr || '',
+        });
         await logSecurityEvent({
           eventType: 'UTR_FRAUD_REJECTED',
           actorEmail: adminEmail,
@@ -297,7 +302,7 @@ export const SecurityCenterPanel: React.FC<SecurityCenterPanelProps> = ({
           updates[`customers/${uid}/blocked`] = true;
           updates[`customers/${uid}/updatedAt`] = Date.now();
         });
-        await db.ref().update(updates);
+        await Promise.all(uids.map((uid) => adminAction('customer-restriction', { customerId: uid, blocked: true, reason: threat.title })));
         await logSecurityEvent({
           eventType: 'ACCOUNT_FROZEN',
           actorEmail: adminEmail,
