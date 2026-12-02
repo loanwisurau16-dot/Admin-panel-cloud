@@ -18,6 +18,7 @@ import {
   ProductFilterTab,
 } from './components/ProductApprovalsPanel';
 import { SecurityCenterPanel } from './components/SecurityCenterPanel';
+import { StoreApplicationsPanel } from './components/StoreApplicationsPanel';
 import { ServiceAreasPanel } from './components/ServiceAreasPanel';
 import { SessionLockModal } from './components/SessionLockModal';
 import { SmartAutoSettlePanel } from './components/SmartAutoSettlePanel';
@@ -113,6 +114,7 @@ const PANEL_TITLES: Record<AdminPanelId, string> = {
   settlements: 'Rider COD Cash Settlements',
   'store-payouts': 'Store Payout Requests',
   stores: 'Stores Full Details & Catalog Control',
+  'store-applications': 'Store Partner Applications',
   delivery: 'Fleet GPS Radar, Ratings & Rider Manager',
   customers: 'Customers, Wallets, Referrals & Spam Guard',
   security: '🛡️ Hacker, Scam & Security Center',
@@ -3205,6 +3207,16 @@ export default function App() {
               </li>
 
               <li
+                className={`nav-item ${activePanel === 'store-applications' ? 'active' : ''}`}
+                onClick={() => switchPanel('store-applications')}
+              >
+                <div className="nav-item-content">
+                  <i className="fa-solid fa-clipboard-check"></i>{' '}
+                  <span>Store Applications</span>
+                </div>
+              </li>
+
+              <li
                 className={`nav-item ${activePanel === 'delivery' ? 'active' : ''}`}
                 onClick={() => switchPanel('delivery')}
               >
@@ -5660,6 +5672,8 @@ export default function App() {
                 </div>
               </div>
             </section>
+
+            {activePanel === 'store-applications' && <StoreApplicationsPanel />}
 
             {/* SECTION 8: STORES DIRECTORY & CATALOGS */}
             <section
