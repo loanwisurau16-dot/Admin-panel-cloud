@@ -52,7 +52,6 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       'Gossaigaon Bazar is currently closed for scheduled maintenance. We will be back shortly!',
     announcementActive: false,
     announcementText: '',
-    allowCardPayment: true,
     allowWalletPayment: true,
     allowCashback: true,
     allowChutkiPlus: true,
@@ -140,7 +139,6 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
         'Gossaigaon Bazar is currently closed for scheduled maintenance. We will be back shortly!',
       announcementActive: settings.announcementActive === true,
       announcementText: settings.announcementText || '',
-      allowCardPayment: settings.allowCardPayment !== false,
       allowWalletPayment: settings.allowWalletPayment !== false,
       allowCashback: settings.allowCashback === true,
       allowChutkiPlus: settings.allowChutkiPlus !== false,
@@ -210,7 +208,6 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       maintenanceMessage: sanitizeText(cms.maintenanceMessage.trim()),
       announcementActive: cms.announcementActive,
       announcementText: sanitizeText(cms.announcementText.trim()),
-      allowCardPayment: cms.allowCardPayment,
       allowWalletPayment: cms.allowWalletPayment,
       allowCashback: cms.allowCashback,
       allowChutkiPlus: cms.allowChutkiPlus,
@@ -796,7 +793,6 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '9px', marginBottom: '1rem' }}>
               {([
-                ['allowCardPayment', '💳 Card Payment'],
                 ['allowWalletPayment', '👛 Wallet Payment'],
                 ['allowCashback', '🎁 Cashback'],
                 ['allowChutkiPlus', '👑 Chutki Plus Membership'],
