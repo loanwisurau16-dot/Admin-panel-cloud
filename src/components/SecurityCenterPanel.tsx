@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { db } from '../firebase';
+import { setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
 import {
   AdminState,
   SecurityAuditLogRecord,
@@ -313,7 +313,7 @@ export const SecurityCenterPanel: React.FC<SecurityCenterPanelProps> = ({
   };
 
   const handleDismissThreat = async (threat: ScamThreatItem) => {
-    await db.ref(`admin/dismissedThreats/${threat.threatKey}`).set(true);
+    await setAdminDocument(`admin/dismissedThreats/${threat.threatKey}`, true);
     await logSecurityEvent({
       eventType: 'THREAT_DISMISSED',
       actorEmail: adminEmail,
@@ -367,7 +367,7 @@ export const SecurityCenterPanel: React.FC<SecurityCenterPanelProps> = ({
         payload.pinHash = hash;
       }
 
-      await db.ref('admin/securityConfig').update(payload);
+      await updateAdminDocument('admin/securityConfig', payload);
       await logSecurityEvent({
         eventType: trimmedPin ? 'PIN_UPDATED' : 'POLICY_UPDATED',
         actorEmail: adminEmail,
