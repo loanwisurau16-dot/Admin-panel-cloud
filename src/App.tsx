@@ -2538,21 +2538,37 @@ export default function App() {
 
   const refreshRiderLocation = useCallback(async (uid: string) => {
     try {
-      const snap = await db.ref(`deliveryPartners/${uid}`).once('value');
-      const freshRider = snap.val();
-      if (freshRider) {
-        setState((prev) => ({
-          ...prev,
-          deliveryPartners: {
-            ...prev.deliveryPartners,
-            [uid]: freshRider,
-          },
-        }));
-      }
-    } catch {
-      // Keep live listener state if manual sync hits transient error
+      const token = getAdminToken();
+      if (!token) return;
+      const response = await fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.success !== true) throw new Error('Rider refresh failed');
+      const rider = (payload.riders || []).find((item: any) => item.id === uid);
+      if (!rider) return;
+      const freshRider = {
+        name: rider.name || 'Rider',
+        email: rider.email || '',
+        phone: rider.phone || '',
+        vehicle: rider.vehicle_type || rider.vehicle_number || '',
+        upiId: rider.upi_id || '',
+        adminNote: rider.admin_note || '',
+        approved: rider.approved === true || Number(rider.approved) === 1,
+        online: rider.online === true || Number(rider.online) === 1,
+        suspended: rider.suspended === true || Number(rider.suspended) === 1,
+        lat: rider.current_latitude == null ? undefined : Number(rider.current_latitude),
+        lng: rider.current_longitude == null ? undefined : Number(rider.current_longitude),
+      };
+      setState((prev) => ({
+        ...prev,
+        deliveryPartners: { ...prev.deliveryPartners, [uid]: freshRider },
+      }));
+    } catch (error) {
+      console.error('Cloudflare rider refresh failed:', error);
+      showToast('Rider details could not be refreshed from Cloudflare.', 'danger');
     }
-  }, []);
+  }, [showToast]);
 
   const seedSampleData = () => {
     setDialogConfig({
