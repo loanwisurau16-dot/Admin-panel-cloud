@@ -299,7 +299,6 @@ export interface AdminSettings {
   fleetCodFreezeIntervenedAt?: number;
   fleetCodFreezeResolvedBy?: string;
   // Customer app feature and anti-abuse controls
-  allowCardPayment?: boolean;
   allowWalletPayment?: boolean;
   allowCashback?: boolean;
   allowChutkiPlus?: boolean;
