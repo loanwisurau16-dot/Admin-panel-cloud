@@ -24,7 +24,7 @@ import { SmartAutoSettlePanel } from './components/SmartAutoSettlePanel';
 import { SmartInsightsCard } from './components/SmartInsightsCard';
 import { SystemHealthCard } from './components/SystemHealthCard';
 import { adminAction } from './cloudflareAdminApi';
-import { listAdminDocuments, setAdminDocument } from './cloudflareAdminApi';
+import { getAdminDocument, listAdminDocuments, setAdminDocument, updateAdminDocument } from './cloudflareAdminApi';
 import { clearAdminSession, getAdminToken, onAdminAuthChanged, verifyAdminSession, CLOUDFLARE_API_BASE } from './cloudflareAuth';
 import {
   AdminPanelId,
@@ -1537,7 +1537,8 @@ export default function App() {
         ...(note ? { note } : {}),
       };
 
-      await db.ref('admin/reportDispatchLogs').push(logRecord);
+      const previousLogs = await getAdminDocument<Record<string, unknown>>('admin/reportDispatchLogs') || {};
+      await setAdminDocument('admin/reportDispatchLogs', { ...previousLogs, [String(now)]: logRecord });
 
       if (source === 'SCHEDULED' || state.scheduledReportConfig?.enabled) {
         const nextRunAt = computeNextReportRunAt(
@@ -1546,7 +1547,7 @@ export default function App() {
           cfg.weekday !== undefined ? cfg.weekday : 1,
           now + 60_000
         );
-        await db.ref('admin/scheduledReportConfig').update({
+        await updateAdminDocument('admin/scheduledReportConfig', {
           lastRunAt: now,
           lastRunStatus: status,
           nextRunAt,
@@ -2421,14 +2422,9 @@ export default function App() {
         },
       };
     });
-    db.ref(`orders/${orderId}`)
-      .update({
-        billPrinted: true,
-        billPrintedAt: printedAt,
-      })
-      .catch(() => {
-        // Optimistic local state preserves printed indicator if offline
-      });
+    void adminAction('order-update', { orderId, value: { billPrinted: true, billPrintedAt: printedAt } }).catch(() => {
+      // Keep the print action available even if the indicator cannot be saved.
+    });
     setPrintOrder({ id: orderId, order: o });
     setTimeout(() => {
       window.print();
@@ -2471,64 +2467,7 @@ export default function App() {
   }, [showToast]);
 
   const seedSampleData = () => {
-    setDialogConfig({
-      mode: 'confirm',
-      title: '1-Click Demo Setup',
-      message:
-        'Seed demo supermarket and grocery catalog with exact Gossaigaon GPS?',
-      confirmLabel: 'Seed Demo Data',
-      confirmVariant: 'primary',
-      onConfirm: () => {
-        const demoStoreId = 'demo_store_gossaigaon_1';
-        const updates: Record<string, unknown> = {};
-        updates[`/restaurants/${demoStoreId}`] = {
-          name: 'Gossaigaon Fresh Supermarket',
-          cuisine: 'Vegetables, Dairy & Staples',
-          address: 'Station Road, Ward No. 2, Gossaigaon',
-          phone: '9876500000',
-          upiId: 'freshstore@okicici',
-          approved: true,
-          isOpen: true,
-          lat: 26.4524,
-          lng: 89.9723,
-        };
-        updates[`/menus/${demoStoreId}`] = {
-          item_1: {
-            name: 'Local Potatoes (1 kg)',
-            price: 35,
-            mrp: 45,
-            discountPercent: 22,
-            isOnSale: true,
-            searchKeywords: 'aloo, potato, sabzi, veg',
-            description: 'Fresh Assam Farm Potatoes 1 kg',
-            available: true,
-            adminApproved: true,
-            approvalStatus: 'APPROVED',
-            category: 'VEG',
-          },
-          item_2: {
-            name: 'Shudh Chakki Atta (5 kg)',
-            price: 240,
-            mrp: 280,
-            discountPercent: 14,
-            isOnSale: false,
-            searchKeywords: 'atta, wheat, flour, aashirvaad',
-            description: '100% Whole Wheat Chakki Atta',
-            available: true,
-            adminApproved: true,
-            approvalStatus: 'APPROVED',
-            category: 'STAPLES',
-          },
-        };
-        updates['/admin/settings/deliveryCharge'] = 25;
-        updates['/admin/settings/freeDeliveryAbove'] = 299;
-        updates['/admin/settings/upiId'] = 'gossaigaonbazar@apl';
-        updates['/admin/settings/customCategories'] = DEFAULT_CATEGORIES;
-        db.ref()
-          .update(updates)
-          .then(() => showToast('Demo data seeded!', 'success'));
-      },
-    });
+    showToast('Demo seeding is disabled in production. Add real stores and products from the Admin panels.', 'info');
   };
 
   // Filtered lists
