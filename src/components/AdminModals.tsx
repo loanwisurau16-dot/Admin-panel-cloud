@@ -472,6 +472,41 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
     }
   };
 
+  const handleApproveRiderNow = async () => {
+    if (!manageRiderUid) return;
+    const token = getAdminToken();
+    if (!token) {
+      onToast('Admin session expired. Sign in again.', 'danger');
+      return;
+    }
+    try {
+      const response = await fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          riderId: manageRiderUid,
+          name: sanitizeText(riderForm.name.trim()),
+          phone: riderForm.phone.trim(),
+          vehicle: sanitizeText(riderForm.vehicle.trim()),
+          upiId: riderForm.upiId.trim(),
+          adminNote: sanitizeText(riderForm.adminNote.trim()),
+          approved: true,
+          online: false,
+          suspended: false,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.success !== true) {
+        throw new Error(data?.message || `Rider approval failed (${response.status}).`);
+      }
+      setRiderForm((current) => ({ ...current, approved: true, suspended: false, online: false }));
+      onCloseManageRider();
+      onToast(data.message || 'Rider approved successfully in Cloudflare D1.', 'success');
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'Could not approve rider.', 'danger');
+    }
+  };
+
   const handleResetRiderPassword = async () => {
     if (!manageRiderUid) return;
     if (resetRiderPassword.length < 12 || resetRiderPassword.length > 128) {
@@ -1946,6 +1981,16 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                         }
                       />
                     </div>
+                    {!riderForm.approved && !riderForm.suspended && (
+                      <button
+                        type="button"
+                        className="btn btn-success"
+                        style={{ width: '100%', marginTop: '1rem' }}
+                        onClick={handleApproveRiderNow}
+                      >
+                        ✅ Approve Rider Now
+                      </button>
+                    )}
                     <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
                       <button
                         type="submit"
