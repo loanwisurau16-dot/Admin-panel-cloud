@@ -6383,11 +6383,40 @@ export default function App() {
                                   <button
                                     type="button"
                                     className={`btn btn-sm ${d.approved ? 'btn-danger' : 'btn-success'}`}
-                                    onClick={() =>
-                                      db
-                                        .ref(`deliveryPartners/${uid}`)
-                                        .update({ approved: !d.approved })
-                                    }
+                                    onClick={async () => {
+                                      const token = getAdminToken();
+                                      if (!token) {
+                                        showToast('Admin session expired. Please sign in again.', 'danger');
+                                        return;
+                                      }
+                                      try {
+                                        const response = await fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders/update`, {
+                                          method: 'POST',
+                                          headers: {
+                                            'Content-Type': 'application/json',
+                                            Authorization: `Bearer ${token}`,
+                                          },
+                                          body: JSON.stringify({
+                                            riderId: uid,
+                                            name: d.name || 'Rider',
+                                            phone: d.phone || '',
+                                            vehicle: d.vehicle || '',
+                                            upiId: d.upiId || '',
+                                            adminNote: d.adminNote || '',
+                                            approved: !d.approved,
+                                            online: !d.approved ? false : d.online,
+                                            suspended: d.suspended === true,
+                                          }),
+                                        });
+                                        const payload = await response.json().catch(() => ({}));
+                                        if (!response.ok || payload?.success !== true) {
+                                          throw new Error(payload?.message || `Rider approval update failed (${response.status}).`);
+                                        }
+                                        showToast(payload.message || (!d.approved ? 'Rider approved in Cloudflare D1.' : 'Rider approval revoked in Cloudflare D1.'), 'success');
+                                      } catch (error) {
+                                        showToast(error instanceof Error ? error.message : 'Could not update rider approval.', 'danger');
+                                      }
+                                    }}
                                   >
                                     {d.approved ? 'Revoke' : 'Approve'}
                                   </button>
