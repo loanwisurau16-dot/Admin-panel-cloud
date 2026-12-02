@@ -23,7 +23,7 @@ import { SessionLockModal } from './components/SessionLockModal';
 import { SmartAutoSettlePanel } from './components/SmartAutoSettlePanel';
 import { SmartInsightsCard } from './components/SmartInsightsCard';
 import { SystemHealthCard } from './components/SystemHealthCard';
-import { db } from './firebase';
+import { adminAction } from './cloudflareAdminApi';
 import { listAdminDocuments, setAdminDocument } from './cloudflareAdminApi';
 import { clearAdminSession, getAdminToken, onAdminAuthChanged, verifyAdminSession, CLOUDFLARE_API_BASE } from './cloudflareAuth';
 import {
@@ -2276,19 +2276,7 @@ export default function App() {
     const invalidReason = scamScan.invalidWalletUtrIds[reqId];
 
     if (!approve) {
-      if (r.type === 'WITHDRAW' && r.customerUid) {
-        db.ref(`customers/${r.customerUid}/walletBalance`).transaction(
-          (bal: number | null) => Number(bal || 0) + Number(r.amount || 0)
-        );
-        db.ref(`walletTransactions/${r.customerUid}`).push({
-          type: 'CREDIT',
-          amount: Number(r.amount || 0),
-          note: 'Withdrawal rejected - refunded to wallet',
-          createdAt: Date.now(),
-        });
-      }
-      db.ref(`walletRequests/${reqId}`)
-        .update({ status: 'REJECTED', updatedAt: Date.now() })
+      void adminAction('wallet-request-review', { requestId: reqId, approve: false })
         .then(() => {
           if (r.type === 'DEPOSIT' && (isDuplicate || invalidReason)) {
             void logSecurityEvent({
@@ -2300,27 +2288,15 @@ export default function App() {
             });
           }
           showToast('Wallet request rejected.', 'danger');
-        });
+        })
+        .catch((error) => showToast(error instanceof Error ? error.message : 'Wallet request failed.', 'danger'));
       return;
     }
 
     const executeApprove = () => {
-      if (r.type === 'DEPOSIT' && r.customerUid) {
-        db.ref(`customers/${r.customerUid}/walletBalance`).transaction(
-          (bal: number | null) => Number(bal || 0) + Number(r.amount || 0)
-        );
-        db.ref(`walletTransactions/${r.customerUid}`).push({
-          type: 'CREDIT',
-          amount: Number(r.amount || 0),
-          note: `Wallet Deposit Approved (UTR: ${r.utr || ''})`,
-          createdAt: Date.now(),
-        });
-      }
-      db.ref(`walletRequests/${reqId}`)
-        .update({ status: 'APPROVED', updatedAt: Date.now() })
-        .then(() =>
-          showToast(`✅ Wallet ${r.type} of ₹${r.amount} approved!`, 'success')
-        );
+      void adminAction('wallet-request-review', { requestId: reqId, approve: true })
+        .then(() => showToast(`✅ Wallet ${r.type} of ₹${r.amount} approved!`, 'success'))
+        .catch((error) => showToast(error instanceof Error ? error.message : 'Wallet approval failed.', 'danger'));
     };
 
     if (
