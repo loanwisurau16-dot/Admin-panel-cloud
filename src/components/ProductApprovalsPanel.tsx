@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { db } from '../firebase';
+import { adminAction } from '../cloudflareAdminApi';
 import { AdminState, MenuItemRecord } from '../types';
 import { buildWhatsAppUrl, sanitizeText } from '../utils/helpers';
 import { sanitizeUrlSafe } from '../utils/security';
@@ -416,9 +416,7 @@ export const ProductApprovalsPanel: React.FC<ProductApprovalsPanelProps> = ({
 
     setSavingInspect(true);
     try {
-      await db
-        .ref(`menus/${inspectTarget.storeId}/${inspectTarget.itemId}`)
-        .update(updates);
+      await adminAction('product-save', { storeId: inspectTarget.storeId, productId: inspectTarget.itemId, value: updates as unknown as Record<string, unknown> });
       setInspectTarget(null);
       onToast(
         mode === 'SAVE_APPROVE'
@@ -434,12 +432,7 @@ export const ProductApprovalsPanel: React.FC<ProductApprovalsPanelProps> = ({
   };
 
   const handleResetToPending = async (storeId: string, itemId: string) => {
-    await db.ref(`menus/${storeId}/${itemId}`).update({
-      adminApproved: false,
-      approvalStatus: 'PENDING',
-      rejectionReason: '',
-      updatedAt: Date.now(),
-    });
+    await adminAction('product-review', { productId: itemId, approve: false, reason: '' });
     onToast('Moved back to Pending Verification.', 'info');
   };
 
@@ -470,7 +463,7 @@ export const ProductApprovalsPanel: React.FC<ProductApprovalsPanelProps> = ({
           updates[`menus/${storeId}/${itemId}/approvedBy`] = adminEmail;
           updates[`menus/${storeId}/${itemId}/updatedAt`] = now;
         });
-        await db.ref().update(updates);
+        await Promise.all(pendingList.map(({ itemId }) => adminAction('product-review', { productId: itemId, approve: true })));
         onToast(
           `${pendingList.length} pending products approved & live!`,
           'success'
@@ -501,7 +494,7 @@ export const ProductApprovalsPanel: React.FC<ProductApprovalsPanelProps> = ({
           updates[`menus/${storeId}/${itemId}/approvedBy`] = adminEmail;
           updates[`menus/${storeId}/${itemId}/updatedAt`] = now;
         });
-        await db.ref().update(updates);
+        await Promise.all(rows.map(({ itemId }) => adminAction('product-review', { productId: itemId, approve: true })));
         setSelectedKeys([]);
         onToast(`${rows.length} selected product(s) approved & live!`, 'success');
       },
@@ -533,7 +526,7 @@ export const ProductApprovalsPanel: React.FC<ProductApprovalsPanelProps> = ({
           updates[`menus/${storeId}/${itemId}/rejectedBy`] = adminEmail;
           updates[`menus/${storeId}/${itemId}/updatedAt`] = now;
         });
-        await db.ref().update(updates);
+        await Promise.all(rows.map(({ itemId }) => adminAction('product-review', { productId: itemId, approve: false, reason: cleanReason })));
         setSelectedKeys([]);
         onToast(`${rows.length} selected product(s) rejected.`, 'danger');
       },
@@ -553,7 +546,7 @@ export const ProductApprovalsPanel: React.FC<ProductApprovalsPanelProps> = ({
       updates[`menus/${storeId}/${itemId}/rejectionReason`] = '';
       updates[`menus/${storeId}/${itemId}/updatedAt`] = now;
     });
-    await db.ref().update(updates);
+    await Promise.all(rows.map(({ itemId }) => adminAction('product-review', { productId: itemId, approve: false, reason: '' })));
     setSelectedKeys([]);
     onToast(`${rows.length} product(s) moved to Pending Review.`, 'info');
   };
