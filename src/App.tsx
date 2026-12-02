@@ -874,7 +874,7 @@ export default function App() {
       'minStorePayout','maxStorePayout','commissionPercent','allowLossMakingProducts','storeAnnouncement',
       'allowStoreProductEdit','allowStoreQuickSeed','riderBaseFee','maxRiderCashLimit',
       'riderAcceptTimeoutSec','riderAnnouncement','allowRiderPassTrip','allowRiderSos',
-      'supportPhone','supportWhatsapp','supportEmail','supportHours','allowCardPayment',
+      'supportPhone','supportWhatsapp','supportEmail','supportHours',
       'allowWalletPayment','allowCashback','allowChutkiPlus','allowDeliveryQr',
       'allowFavoriteStores','allowRefundRequests','allowRiderTip','allowScheduledDelivery',
       'allowStoreQuickAdd','allowStoreRatings','blockCodForFlaggedUsers','enforceStockLimits',
