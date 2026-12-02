@@ -1333,8 +1333,7 @@ export const ControlsPanel: React.FC<{
         : { fleetCodPayoutFreezeActive: false }),
       updatedAt: Date.now(),
     };
-    db.ref('admin/settings')
-      .update(payload)
+    updateAdminDocument('admin/settings', payload)
       .then(() =>
         onToast('🎛️ All Limits & Panel Controls synced live!', 'success')
       )
