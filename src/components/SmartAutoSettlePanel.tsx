@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { updateAdminDocument } from '../cloudflareAdminApi';
+import { db } from '../firebase';
 import {
   AdminState,
   SettlementRecord,
