@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { db } from '../firebase';
+import { updateAdminDocument } from '../cloudflareAdminApi';
 import {
   AdminState,
   ReportFrequency,
@@ -219,7 +219,7 @@ export function ScheduledReportsCard({
           )
         : null;
 
-      await db.ref('admin/scheduledReportConfig').update({
+      await updateAdminDocument('admin/scheduledReportConfig', {
         enabled,
         frequency,
         weekday,
