@@ -1416,13 +1416,11 @@ export default function App() {
     fleetFreezeTrippedRef.current = key;
 
     const now = Date.now();
-    void db
-      .ref('admin/settings')
-      .update({
-        fleetCodPayoutFreezeActive: true,
-        fleetCodFreezeTriggeredAt: now,
-        fleetCodFreezeTriggeredAmount: smartSettleReport.totalFleetCodCash,
-      })
+    void updateAdminDocument('admin/settings', {
+      fleetCodPayoutFreezeActive: true,
+      fleetCodFreezeTriggeredAt: now,
+      fleetCodFreezeTriggeredAmount: smartSettleReport.totalFleetCodCash,
+    })
       .then(async () => {
         await logSecurityEvent({
           eventType: 'FLEET_COD_RISK_FREEZE',
@@ -1595,13 +1593,11 @@ export default function App() {
       confirmVariant: 'warning',
       onConfirm: () => {
         const now = Date.now();
-        void db
-          .ref('admin/settings')
-          .update({
-            fleetCodPayoutFreezeActive: false,
-            fleetCodFreezeIntervenedAt: now,
-            fleetCodFreezeResolvedBy: authUser?.email || 'Admin',
-          })
+        void updateAdminDocument('admin/settings', {
+          fleetCodPayoutFreezeActive: false,
+          fleetCodFreezeIntervenedAt: now,
+          fleetCodFreezeResolvedBy: authUser?.email || 'Admin',
+        })
           .then(async () => {
             await logSecurityEvent({
               eventType: 'FLEET_COD_FREEZE_LIFTED',
@@ -4962,12 +4958,7 @@ export default function App() {
                                     type="button"
                                     className="btn btn-info btn-sm"
                                     onClick={() =>
-                                      db
-                                        .ref(`orders/${orderId}`)
-                                        .update({
-                                          paymentStatus: 'REFUNDED',
-                                          updatedAt: Date.now(),
-                                        })
+                                      adminAction('order-update', { orderId, value: { paymentStatus: 'refunded' } })
                                         .then(() =>
                                           showToast(
                                             'Marked as UPI Refunded!',
@@ -5340,9 +5331,7 @@ export default function App() {
                                       type="button"
                                       className="btn btn-danger btn-sm"
                                       onClick={() =>
-                                        db
-                                          .ref(`riderPayouts/${id}`)
-                                          .update({ status: 'REJECTED' })
+                                        adminAction('payout-update', { kind: 'rider', payoutId: id, status: 'REJECTED' })
                                       }
                                     >
                                       Reject
@@ -5493,9 +5482,7 @@ export default function App() {
                                       type="button"
                                       className="btn btn-danger btn-sm"
                                       onClick={() =>
-                                        db
-                                          .ref(`settlements/${id}`)
-                                          .update({ status: 'REJECTED' })
+                                        adminAction('cod-settlement', { settlementId: id, status: 'REJECTED' })
                                       }
                                     >
                                       Reject
@@ -5650,9 +5637,7 @@ export default function App() {
                                       type="button"
                                       className="btn btn-danger btn-sm"
                                       onClick={() =>
-                                        db
-                                          .ref(`storePayouts/${id}`)
-                                          .update({ status: 'REJECTED' })
+                                        adminAction('payout-update', { kind: 'store', payoutId: id, status: 'REJECTED' })
                                       }
                                     >
                                       Reject
@@ -5877,9 +5862,7 @@ export default function App() {
                                     type="button"
                                     className={`btn btn-sm ${store.approved ? 'btn-danger' : 'btn-success'}`}
                                     onClick={() =>
-                                      db
-                                        .ref(`restaurants/${uid}`)
-                                        .update({ approved: !store.approved })
+                                      adminAction('store-update', { storeId: uid, value: { ...store, approved: !store.approved } })
                                     }
                                   >
                                     {store.approved ? 'Revoke' : 'Approve'}
