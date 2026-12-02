@@ -24,6 +24,7 @@ import { SmartAutoSettlePanel } from './components/SmartAutoSettlePanel';
 import { SmartInsightsCard } from './components/SmartInsightsCard';
 import { SystemHealthCard } from './components/SystemHealthCard';
 import { db } from './firebase';
+import { listAdminDocuments, setAdminDocument } from './cloudflareAdminApi';
 import { clearAdminSession, getAdminToken, onAdminAuthChanged, verifyAdminSession, CLOUDFLARE_API_BASE } from './cloudflareAuth';
 import {
   AdminPanelId,
@@ -631,15 +632,6 @@ export default function App() {
     const riderPayoutsRef = db.ref('riderPayouts');
     const walletRequestsRef = db.ref('walletRequests');
     const feedbacksRef = db.ref('feedbacks');
-    const settingsRef = db.ref('admin/settings');
-    const securityConfigRef = db.ref('admin/securityConfig');
-    const securityLogsRef = db.ref('admin/securityLogs');
-    const dismissedThreatsRef = db.ref('admin/dismissedThreats');
-    const serviceAreasRef = db.ref('admin/serviceAreas');
-    const serviceAreaConfigRef = db.ref('admin/serviceAreaConfig');
-    const smartAutoSettleConfigRef = db.ref('admin/smartAutoSettleConfig');
-    const scheduledReportConfigRef = db.ref('admin/scheduledReportConfig');
-    const reportDispatchLogsRef = db.ref('admin/reportDispatchLogs');
 
     const onOrders = (snap: { val: () => Record<string, OrderRecord> | null }) => {
       const nextOrders = snap.val() || {};
@@ -915,7 +907,7 @@ export default function App() {
       });
       // This is a one-way projection. Never publish securityConfig, audit logs,
       // PIN hashes/salts, admin roles, or internal payout-freeze metadata.
-      db.ref('publicSettings').set(publicSettings).catch((error) => {
+      setAdminDocument('publicSettings', publicSettings).catch((error) => {
         console.error('Could not publish public app settings:', error);
       });
     };
@@ -974,6 +966,39 @@ export default function App() {
         reportDispatchLogs: snap.val() || {},
       }));
     };
+
+    // Admin configuration documents are loaded from Cloudflare D1, not Firebase.
+    const loadAdminDocuments = async () => {
+      try {
+        const documents = await listAdminDocuments('admin/');
+        const read = (path: string) => documents[path];
+        const settings = (read('admin/settings') || {}) as AdminState['settings'];
+        const categories = read('admin/settings/customCategories');
+        if (categories !== undefined) {
+          (settings as Record<string, unknown>).customCategories = categories;
+        }
+        onSettings({ val: () => settings });
+        onSecurityConfig({ val: () => (read('admin/securityConfig') || {}) as SecurityConfig });
+        const byPrefix = <T,>(prefix: string): Record<string, T> => {
+          const result: Record<string, T> = {};
+          Object.entries(documents).forEach(([path, value]) => {
+            if (path.startsWith(prefix)) result[path.slice(prefix.length)] = value as T;
+          });
+          return result;
+        };
+        onSecurityLogs({ val: () => byPrefix<SecurityAuditLogRecord>('admin/securityLogs/') });
+        onDismissedThreats({ val: () => byPrefix<boolean>('admin/dismissedThreats/') });
+        onServiceAreas({ val: () => byPrefix<ServiceAreaZone>('admin/serviceAreas/') });
+        onServiceAreaConfig({ val: () => (read('admin/serviceAreaConfig') || {}) as ServiceAreaConfig });
+        onSmartAutoSettleConfig({ val: () => (read('admin/smartAutoSettleConfig') || {}) as SmartAutoSettleConfig });
+        onScheduledReportConfig({ val: () => (read('admin/scheduledReportConfig') || {}) as ScheduledReportConfig });
+        onReportDispatchLogs({ val: () => byPrefix<ReportDispatchLogRecord>('admin/reportDispatchLogs/') });
+      } catch (error) {
+        console.error('Cloudflare admin configuration load failed:', error);
+        showToast('Admin configuration could not be loaded from Cloudflare D1.', 'danger');
+      }
+    };
+    void loadAdminDocuments();
 
     // Orders are read from Cloudflare D1. Existing Firebase order writes remain
     // temporarily enabled until their secure Cloudflare action endpoints are migrated.
@@ -1050,15 +1075,6 @@ export default function App() {
     riderPayoutsRef.on('value', onRiderPayouts);
     walletRequestsRef.on('value', onWalletRequests);
     feedbacksRef.on('value', onFeedbacks);
-    settingsRef.on('value', onSettings);
-    securityConfigRef.on('value', onSecurityConfig);
-    securityLogsRef.on('value', onSecurityLogs);
-    dismissedThreatsRef.on('value', onDismissedThreats);
-    serviceAreasRef.on('value', onServiceAreas);
-    serviceAreaConfigRef.on('value', onServiceAreaConfig);
-    smartAutoSettleConfigRef.on('value', onSmartAutoSettleConfig);
-    scheduledReportConfigRef.on('value', onScheduledReportConfig);
-    reportDispatchLogsRef.on('value', onReportDispatchLogs);
 
     return () => {
       ordersController.abort();
@@ -1071,15 +1087,6 @@ export default function App() {
       riderPayoutsRef.off('value', onRiderPayouts);
       walletRequestsRef.off('value', onWalletRequests);
       feedbacksRef.off('value', onFeedbacks);
-      settingsRef.off('value', onSettings);
-      securityConfigRef.off('value', onSecurityConfig);
-      securityLogsRef.off('value', onSecurityLogs);
-      dismissedThreatsRef.off('value', onDismissedThreats);
-      serviceAreasRef.off('value', onServiceAreas);
-      serviceAreaConfigRef.off('value', onServiceAreaConfig);
-      smartAutoSettleConfigRef.off('value', onSmartAutoSettleConfig);
-      scheduledReportConfigRef.off('value', onScheduledReportConfig);
-      reportDispatchLogsRef.off('value', onReportDispatchLogs);
     };
   }, [authUser, maybePushNotify, showToast]);
 
