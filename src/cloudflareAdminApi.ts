@@ -1,0 +1,67 @@
+import { getAdminToken, CLOUDFLARE_API_BASE } from './cloudflareAuth';
+
+type JsonRecord = Record<string, unknown>;
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getAdminToken();
+  if (!token) throw new Error('Admin session expired. Please sign in again.');
+  const response = await fetch(`${CLOUDFLARE_API_BASE}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...(init.headers || {}),
+    },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.success === false) {
+    throw new Error(payload.message || `Cloudflare API request failed (${response.status})`);
+  }
+  return payload as T;
+}
+
+const encode = (value: string) => encodeURIComponent(value);
+
+export interface AdminDocumentResult<T = unknown> {
+  success: boolean;
+  path: string;
+  value: T | null;
+  exists: boolean;
+}
+
+export async function getAdminDocument<T = unknown>(path: string): Promise<T | null> {
+  const result = await request<AdminDocumentResult<T>>(
+    `/api/admin/documents?path=${encode(path)}`,
+    { method: 'GET' }
+  );
+  return result.exists ? result.value : null;
+}
+
+export async function setAdminDocument(path: string, value: unknown): Promise<void> {
+  await request('/api/admin/documents', {
+    method: 'POST',
+    body: JSON.stringify({ path, value, mode: 'set' }),
+  });
+}
+
+export async function updateAdminDocument(path: string, value: JsonRecord): Promise<void> {
+  await request('/api/admin/documents', {
+    method: 'POST',
+    body: JSON.stringify({ path, value, mode: 'update' }),
+  });
+}
+
+export async function deleteAdminDocument(path: string): Promise<void> {
+  await request('/api/admin/documents', {
+    method: 'DELETE',
+    body: JSON.stringify({ path }),
+  });
+}
+
+export async function listAdminDocuments(prefix: 'admin/' | 'publicSettings'): Promise<Record<string, unknown>> {
+  const result = await request<{ success: boolean; documents: Record<string, unknown> }>(
+    `/api/admin/documents?prefix=${encode(prefix)}`,
+    { method: 'GET' }
+  );
+  return result.documents || {};
+}
