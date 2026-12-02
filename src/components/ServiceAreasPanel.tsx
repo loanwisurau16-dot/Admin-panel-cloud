@@ -8,7 +8,7 @@ import {
   useApiLoadingStatus,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { db } from '../firebase';
+import { deleteAdminDocument, setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
 import {
   AdminState,
   ServiceAreaConfig,
@@ -569,7 +569,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
         updatedAt: Date.now(),
         updatedBy: adminEmail,
       };
-      await db.ref('admin/serviceAreaConfig').update(payload);
+      await updateAdminDocument('admin/serviceAreaConfig', payload);
       onToast('Service Area global delivery policy updated live!', 'success');
     } finally {
       setSavingPolicy(false);
@@ -633,7 +633,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
 
     setSavingZone(true);
     try {
-      await db.ref(`admin/serviceAreas/${id}`).set(payload);
+      await setAdminDocument(`admin/serviceAreas/${id}`, payload);
       setSelectedZoneId(id);
       setEditingId(id);
       onToast(
@@ -658,7 +658,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
         confirmLabel: 'Pause Service Area',
         confirmVariant: 'warning',
         onConfirm: async (reason) => {
-          await db.ref(`admin/serviceAreas/${zone.id}`).update({
+          await updateAdminDocument(`admin/serviceAreas/${zone.id}`, {
             enabled: false,
             pauseReason: sanitizeText(reason || ''),
             updatedAt: Date.now(),
@@ -668,9 +668,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
         },
       });
     } else {
-      void db
-        .ref(`admin/serviceAreas/${zone.id}`)
-        .update({
+      void updateAdminDocument(`admin/serviceAreas/${zone.id}`, {
           enabled: true,
           pauseReason: '',
           updatedAt: Date.now(),
@@ -688,7 +686,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
       confirmLabel: 'Delete Area',
       confirmVariant: 'danger',
       onConfirm: async () => {
-        await db.ref(`admin/serviceAreas/${zone.id}`).remove();
+        await deleteAdminDocument(`admin/serviceAreas/${zone.id}`);
         if (editingId === zone.id) resetEditor();
         onToast(`Deleted service area "${zone.name}".`, 'info');
       },
@@ -713,7 +711,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
             updatedBy: adminEmail,
           };
         });
-        await db.ref().update(updates);
+        await Promise.all(Object.entries(updates).map(([path, value]) => setAdminDocument(path, value)));
         onToast('Loaded 3 Gossaigaon service areas!', 'success');
       },
     });
