@@ -623,15 +623,7 @@ export default function App() {
   useEffect(() => {
     if (!authUser) return;
 
-    const ordersRef = db.ref('orders');
-    const restaurantsRef = db.ref('restaurants');
-    const menusRef = db.ref('menus');
-    const customersRef = db.ref('customers');
-    const settlementsRef = db.ref('settlements');
-    const storePayoutsRef = db.ref('storePayouts');
-    const riderPayoutsRef = db.ref('riderPayouts');
-    const walletRequestsRef = db.ref('walletRequests');
-    const feedbacksRef = db.ref('feedbacks');
+    // All Admin dashboard reads now come from authenticated Cloudflare D1 APIs.
 
     const onOrders = (snap: { val: () => Record<string, OrderRecord> | null }) => {
       const nextOrders = snap.val() || {};
@@ -1027,8 +1019,6 @@ export default function App() {
     } else {
       showToast('Admin session token missing. Please sign in again.', 'danger');
     }
-    restaurantsRef.on('value', onRestaurants);
-    menusRef.on('value', onMenus);
     // Rider directory is sourced from Cloudflare D1, not the legacy Firebase deliveryPartners node.
     const ridersController = new AbortController();
     const ridersToken = getAdminToken();
@@ -1069,24 +1059,136 @@ export default function App() {
           }
         });
     }
-    customersRef.on('value', onCustomers);
-    settlementsRef.on('value', onSettlements);
-    storePayoutsRef.on('value', onStorePayouts);
-    riderPayoutsRef.on('value', onRiderPayouts);
-    walletRequestsRef.on('value', onWalletRequests);
-    feedbacksRef.on('value', onFeedbacks);
+
+    // Load all remaining dashboard collections from Cloudflare D1 (never Firebase).
+    const dashboardController = new AbortController();
+    const dashboardToken = getAdminToken();
+    if (dashboardToken) {
+      fetch(`${CLOUDFLARE_API_BASE}/api/admin/dashboard-data`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${dashboardToken}` },
+        signal: dashboardController.signal,
+      }).then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload?.success !== true) {
+          throw new Error(payload?.message || `Dashboard data API failed (${response.status})`);
+        }
+        const keyed = <T extends { id: string }>(rows: T[]) =>
+          Object.fromEntries((rows || []).map((row) => [row.id, row]));
+        const restaurants = Object.fromEntries((payload.stores || []).map((store: any) => [store.id, {
+          name: store.name || 'Store',
+          ownerUid: store.owner_id || '',
+          ownerName: store.owner_name || '',
+          email: store.owner_email || '',
+          phone: store.owner_phone || '',
+          address: store.address || '',
+          lat: store.latitude == null ? undefined : Number(store.latitude),
+          lng: store.longitude == null ? undefined : Number(store.longitude),
+          approved: String(store.status || '').toLowerCase() === 'active',
+          status: store.status || 'pending',
+          createdAt: store.created_at || '',
+        }]));
+        const menus: AdminState['menus'] = {};
+        (payload.products || []).forEach((product: any) => {
+          const storeId = String(product.store_id || '');
+          if (!storeId || !product.id) return;
+          if (!menus[storeId]) menus[storeId] = {};
+          menus[storeId][product.id] = {
+            name: product.name || 'Product',
+            description: product.description || '',
+            price: Number(product.price_paise || 0) / 100,
+            stock: Number(product.stock || 0),
+            imageUrl: product.image_key || '',
+            adminApproved: true,
+            approvalStatus: Number(product.active) === 1 ? 'APPROVED' : 'REJECTED',
+            active: Number(product.active) === 1,
+            storeId,
+          } as any;
+        });
+        const customers = Object.fromEntries((payload.customers || []).map((customer: any) => [customer.id, {
+          name: customer.name || 'Customer',
+          email: customer.email || '',
+          phone: customer.phone || '',
+          walletBalance: Number(customer.balance_paise || 0) / 100,
+          banned: customer.status === 'blocked',
+          status: customer.status || 'active',
+          createdAt: customer.created_at || '',
+        }]));
+        const settlements = Object.fromEntries((payload.settlements || []).map((item: any) => [item.id, {
+          riderUid: item.rider_id || '',
+          riderName: item.rider_name || 'Rider',
+          riderPhone: item.rider_phone || '',
+          amount: Number(item.amount_paise || 0) / 100,
+          status: String(item.status || 'pending').toUpperCase(),
+          paymentReference: item.payment_reference || '',
+          note: item.rider_note || '',
+          adminNote: item.admin_note || '',
+          createdAt: item.created_at || '',
+        }]));
+        const storePayouts = Object.fromEntries((payload.storePayouts || []).map((item: any) => [item.id, {
+          storeId: item.store_id || '',
+          storeName: item.store_name || 'Store',
+          amount: Number(item.amount_paise || 0) / 100,
+          status: item.status || 'PENDING',
+          paymentReference: item.payment_reference || '',
+          paymentMode: item.payment_mode || 'UPI',
+          adminNote: item.admin_note || '',
+          createdAt: item.created_at || '',
+        }]));
+        const riderPayouts = Object.fromEntries((payload.riderPayouts || []).map((item: any) => [item.id, {
+          riderUid: item.rider_id || '',
+          riderName: item.rider_name || 'Rider',
+          riderPhone: item.rider_phone || '',
+          amount: Number(item.amount_paise || 0) / 100,
+          upiId: item.upi_id_snapshot || '',
+          status: String(item.status || 'pending').toUpperCase(),
+          riderNote: item.rider_note || '',
+          adminNote: item.admin_note || '',
+          paymentReference: item.payment_reference || '',
+          createdAt: item.created_at || '',
+        }]));
+        const walletRequests = Object.fromEntries((payload.walletRequests || []).map((item: any) => [item.id, {
+          customerUid: item.customer_id || '',
+          customerName: item.customer_name || 'Customer',
+          customerPhone: item.customer_phone || '',
+          type: item.type || 'DEPOSIT',
+          amount: Number(item.amount_paise || 0) / 100,
+          utr: item.utr || '',
+          status: item.status || 'PENDING',
+          adminNote: item.admin_note || '',
+          createdAt: item.created_at || '',
+        }]));
+        const feedbacks = Object.fromEntries((payload.feedbacks || []).map((item: any) => [item.id, {
+          userUid: item.user_id || '',
+          role: 'RIDER',
+          name: item.name || 'Rider',
+          phone: item.phone || '',
+          subject: item.subject || 'Feedback',
+          message: item.message || '',
+          status: String(item.status || 'open').toUpperCase(),
+          adminReply: item.admin_reply || '',
+          createdAt: item.created_at || '',
+        }]));
+        onRestaurants({ val: () => restaurants });
+        onMenus({ val: () => menus });
+        onCustomers({ val: () => customers });
+        onSettlements({ val: () => settlements });
+        onStorePayouts({ val: () => storePayouts });
+        onRiderPayouts({ val: () => riderPayouts });
+        onWalletRequests({ val: () => walletRequests });
+        onFeedbacks({ val: () => feedbacks });
+      }).catch((error) => {
+        if (error?.name !== 'AbortError') {
+          console.error('Cloudflare D1 dashboard data load failed:', error);
+          showToast('Some Admin sections could not load from Cloudflare D1.', 'danger');
+        }
+      });
+    }
 
     return () => {
+      dashboardController.abort();
       ordersController.abort();
       ridersController.abort();
-      restaurantsRef.off('value', onRestaurants);
-      menusRef.off('value', onMenus);
-      customersRef.off('value', onCustomers);
-      settlementsRef.off('value', onSettlements);
-      storePayoutsRef.off('value', onStorePayouts);
-      riderPayoutsRef.off('value', onRiderPayouts);
-      walletRequestsRef.off('value', onWalletRequests);
-      feedbacksRef.off('value', onFeedbacks);
     };
   }, [authUser, maybePushNotify, showToast]);
 
