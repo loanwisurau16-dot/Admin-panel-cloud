@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
+import { db } from '../firebase';
 import {
   AdminState,
   SecurityAuditLogRecord,
@@ -367,7 +368,7 @@ export const SecurityCenterPanel: React.FC<SecurityCenterPanelProps> = ({
         payload.pinHash = hash;
       }
 
-      await updateAdminDocument('admin/securityConfig', payload);
+      await updateAdminDocument('admin/securityConfig', payload as unknown as Record<string, unknown>);
       await logSecurityEvent({
         eventType: trimmedPin ? 'PIN_UPDATED' : 'POLICY_UPDATED',
         actorEmail: adminEmail,
