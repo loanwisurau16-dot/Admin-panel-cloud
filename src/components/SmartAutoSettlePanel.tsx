@@ -291,16 +291,16 @@ export const SmartAutoSettlePanel: React.FC<SmartAutoSettlePanelProps> = ({
         verifiedBy: adminEmail,
       };
 
-      const saved = await adminAction<{ settlementId: string }>('cod-settlement-record', {
-        riderId: collectTarget.uid,
-        amount: amt,
-        reference: finalRef,
-        clearRestriction: postBalance < report.triggerThresholdAmount || collectTarget.netCashInHand - amt <= 0,
-      });
       const postBalance = Math.max(0, collectTarget.netCashInHand - amt);
       const canClear =
         postBalance < report.triggerThresholdAmount ||
         collectTarget.netCashInHand - amt <= 0;
+      const saved = await adminAction<{ settlementId: string }>('cod-settlement-record', {
+        riderId: collectTarget.uid,
+        amount: amt,
+        reference: finalRef,
+        clearRestriction: canClear,
+      });
 
       if (canClear) {
         await adminAction('rider-cod-restriction', { riderId: collectTarget.uid, flag: false, restrict: false, reason: '' });
