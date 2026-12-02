@@ -65,3 +65,11 @@ export async function listAdminDocuments(prefix: 'admin/' | 'publicSettings'): P
   );
   return result.documents || {};
 }
+
+
+export async function adminAction<T = Record<string, unknown>>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+  return request<T>('/api/admin/actions', {
+    method: 'POST',
+    body: JSON.stringify({ action, ...payload }),
+  });
+}
