@@ -434,24 +434,42 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
       });
   };
 
-  const handleSaveRider = (e: React.FormEvent) => {
+  const handleSaveRider = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!manageRiderUid) return;
-    db.ref(`deliveryPartners/${manageRiderUid}`)
-      .update({
-        name: sanitizeText(riderForm.name.trim()),
-        phone: riderForm.phone.trim(),
-        vehicle: sanitizeText(riderForm.vehicle.trim()),
-        upiId: riderForm.upiId.trim(),
-        adminNote: sanitizeText(riderForm.adminNote.trim()),
-        approved: riderForm.approved,
-        online: riderForm.suspended ? false : riderForm.online,
-        suspended: riderForm.suspended,
-      })
-      .then(() => {
-        onCloseManageRider();
-        onToast('Rider profile updated!', 'success');
+    const token = getAdminToken();
+    if (!token) {
+      onToast('Admin session expired. Sign in again.', 'danger');
+      return;
+    }
+    try {
+      const response = await fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders/update`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          riderId: manageRiderUid,
+          name: sanitizeText(riderForm.name.trim()),
+          phone: riderForm.phone.trim(),
+          vehicle: sanitizeText(riderForm.vehicle.trim()),
+          upiId: riderForm.upiId.trim(),
+          adminNote: sanitizeText(riderForm.adminNote.trim()),
+          approved: riderForm.approved,
+          online: riderForm.suspended ? false : riderForm.online,
+          suspended: riderForm.suspended,
+        }),
       });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.success !== true) {
+        throw new Error(data?.message || `Rider update failed (${response.status}).`);
+      }
+      onCloseManageRider();
+      onToast(data.message || 'Rider profile and approval status saved to Cloudflare D1.', 'success');
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'Could not update rider profile.', 'danger');
+    }
   };
 
   const handleResetRiderPassword = async () => {
