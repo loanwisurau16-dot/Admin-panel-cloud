@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { updateAdminDocument } from '../cloudflareAdminApi';
-import { db } from '../firebase';
+import { adminAction } from '../cloudflareAdminApi';
 import {
   AdminState,
   SettlementRecord,
@@ -188,13 +188,7 @@ export const SmartAutoSettlePanel: React.FC<SmartAutoSettlePanelProps> = ({
         confirmVariant: item.isCurrentlyOverTrigger ? 'warning' : 'primary',
         onConfirm: async () => {
           const now = Date.now();
-          await db.ref(`deliveryPartners/${item.uid}`).update({
-            codReviewFlagged: false,
-            codAssignmentRestricted: false,
-            codRestrictionReason: '',
-            codSettlementVerifiedAt: now,
-            codAutoClearedAt: now,
-          });
+          await adminAction('rider-cod-restriction', { riderId: item.uid, flag: false, restrict: false, reason: '' });
           await logSecurityEvent({
             eventType: 'COD_SETTLEMENT_VERIFIED',
             actorEmail: adminEmail,
@@ -213,16 +207,13 @@ export const SmartAutoSettlePanel: React.FC<SmartAutoSettlePanelProps> = ({
       ? `Smart Auto-Settle: ${item.breachCount}× cash limit breaches (Holding ₹${item.netCashInHand.toFixed(0)} / ₹${item.maxLimit} limit). New assignments locked until settlement verification.`
       : `Flagged for COD cash review (${item.breachCount}× breaches, Holding ₹${item.netCashInHand.toFixed(0)}).`;
 
-    void db
-      .ref(`deliveryPartners/${item.uid}`)
-      .update({
-        codReviewFlagged: true,
-        codAssignmentRestricted: isRestrict,
-        codLimitBreaches: item.breachCount,
-        lastCodBreachAt: Date.now(),
-        codRestrictionReason: reason,
-        codAutoClearedAt: null,
-      })
+    void adminAction('rider-cod-restriction', {
+      riderId: item.uid,
+      flag: true,
+      restrict: isRestrict,
+      breaches: item.breachCount,
+      reason,
+    })
       .then(async () => {
         await logSecurityEvent({
           eventType: isRestrict
@@ -300,26 +291,25 @@ export const SmartAutoSettlePanel: React.FC<SmartAutoSettlePanelProps> = ({
         verifiedBy: adminEmail,
       };
 
-      const pushed = await db.ref('settlements').push(newRecord);
+      const saved = await adminAction<{ settlementId: string }>('cod-settlement-record', {
+        riderId: collectTarget.uid,
+        amount: amt,
+        reference: finalRef,
+        clearRestriction: postBalance < report.triggerThresholdAmount || collectTarget.netCashInHand - amt <= 0,
+      });
       const postBalance = Math.max(0, collectTarget.netCashInHand - amt);
       const canClear =
         postBalance < report.triggerThresholdAmount ||
         collectTarget.netCashInHand - amt <= 0;
 
       if (canClear) {
-        await db.ref(`deliveryPartners/${collectTarget.uid}`).update({
-          codReviewFlagged: false,
-          codAssignmentRestricted: false,
-          codRestrictionReason: '',
-          codSettlementVerifiedAt: now,
-          codAutoClearedAt: now,
-        });
+        await adminAction('rider-cod-restriction', { riderId: collectTarget.uid, flag: false, restrict: false, reason: '' });
       }
 
       await logSecurityEvent({
         eventType: 'COD_SETTLEMENT_VERIFIED',
         actorEmail: adminEmail,
-        targetId: pushed.key || collectTarget.uid,
+        targetId: saved.settlementId || collectTarget.uid,
         details: `Verified ₹${amt.toFixed(0)} ${collectMode} settlement for ${riderName} (${finalRef}). Post-settlement cash held: ₹${postBalance.toFixed(0)}.${canClear ? ' Assignment restriction cleared.' : ' Restriction retained (balance still above limit).'}`,
         severity: 'INFO',
       });
