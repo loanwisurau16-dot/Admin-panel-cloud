@@ -300,7 +300,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
     window.history.pushState({ modal: 'adminProd' }, '');
   };
 
-  const confirmDisbursalSuccess = () => {
+  const confirmDisbursalSuccess = async () => {
     if (!disbursalTarget) return;
     if (isPayoutWithdrawalFrozen) {
       onToast(
@@ -1583,14 +1583,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                           disabled={savingOrderNote}
                           onClick={() => {
                             setSavingOrderNote(true);
-                            void db
-                              .ref(`orders/${detailOrderId}`)
-                              .update({
-                                orderNotes: '',
-                                orderNotesUpdatedAt: Date.now(),
-                                orderNotesUpdatedBy: adminEmail || 'Admin',
-                                updatedAt: Date.now(),
-                              })
+                            void adminAction('order-update', { orderId: detailOrderId, value: { orderNotes: '' } })
                               .then(() => {
                                 setOrderNoteDraft('');
                                 onToast('Order note cleared.', 'info');
@@ -1608,14 +1601,7 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                         onClick={() => {
                           const cleanNote = sanitizeText(orderNoteDraft).trim();
                           setSavingOrderNote(true);
-                          void db
-                            .ref(`orders/${detailOrderId}`)
-                            .update({
-                              orderNotes: cleanNote,
-                              orderNotesUpdatedAt: Date.now(),
-                              orderNotesUpdatedBy: adminEmail || 'Admin',
-                              updatedAt: Date.now(),
-                            })
+                          void adminAction('order-update', { orderId: detailOrderId, value: { orderNotes: cleanNote } })
                             .then(() => {
                               onToast(
                                 cleanNote
