@@ -10,6 +10,7 @@ export type AdminPanelId =
   | 'settlements'
   | 'store-payouts'
   | 'stores'
+  | 'store-applications'
   | 'delivery'
   | 'customers'
   | 'service-areas'
