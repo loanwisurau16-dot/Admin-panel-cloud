@@ -239,7 +239,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       updatedAt: Date.now(),
     };
 
-    updateAdminDocument('admin/settings', payload)
+    updateAdminDocument('admin/settings', payload as unknown as Record<string, unknown>)
       .then(() =>
         onToast('🎉 Customer App UI, Referral & Rules published live!', 'success')
       )
