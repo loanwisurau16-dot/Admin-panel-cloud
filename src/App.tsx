@@ -1046,6 +1046,12 @@ export default function App() {
               approved: rider.approved === true || Number(rider.approved) === 1,
               online: rider.online === true || Number(rider.online) === 1,
               suspended: rider.suspended === true || Number(rider.suspended) === 1,
+              codReviewFlagged: rider.cod_review_flagged === true || Number(rider.cod_review_flagged) === 1,
+              codAssignmentRestricted: rider.cod_assignment_restricted === true || Number(rider.cod_assignment_restricted) === 1,
+              codLimitBreaches: Number(rider.cod_limit_breaches || 0),
+              codRestrictionReason: rider.cod_restriction_reason || '',
+              codAutoClearedAt: rider.cod_auto_cleared_at ? new Date(rider.cod_auto_cleared_at).getTime() : undefined,
+              codSettlementVerifiedAt: rider.cod_settlement_verified_at ? new Date(rider.cod_settlement_verified_at).getTime() : undefined,
               lat: rider.current_latitude == null ? undefined : Number(rider.current_latitude),
               lng: rider.current_longitude == null ? undefined : Number(rider.current_longitude),
             };
