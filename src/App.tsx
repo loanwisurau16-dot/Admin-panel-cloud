@@ -1359,21 +1359,12 @@ export default function App() {
     if (candidates.length === 0) return 0;
     const isRestrict = smartSettleReport.config.mode === 'RESTRICT_ASSIGNMENTS';
     const now = Date.now();
-    const updates: Record<string, unknown> = {};
-
-    candidates.forEach((c) => {
+    await Promise.all(candidates.map((candidate) => {
       const reason = isRestrict
-        ? `Smart Auto-Settle: Exceeded ₹${c.maxLimit} cash limit ${c.breachCount}× (Holding ₹${c.netCashInHand.toFixed(0)}). Assignments restricted until settlement verified.`
-        : `Smart Auto-Settle: Flagged for review (${c.breachCount}× limit breaches, Holding ₹${c.netCashInHand.toFixed(0)}).`;
-      updates[`deliveryPartners/${c.uid}/codReviewFlagged`] = true;
-      updates[`deliveryPartners/${c.uid}/codAssignmentRestricted`] = isRestrict;
-      updates[`deliveryPartners/${c.uid}/codLimitBreaches`] = c.breachCount;
-      updates[`deliveryPartners/${c.uid}/lastCodBreachAt`] = now;
-      updates[`deliveryPartners/${c.uid}/codRestrictionReason`] = reason;
-      updates[`deliveryPartners/${c.uid}/codAutoClearedAt`] = null;
-    });
-
-    await db.ref().update(updates);
+        ? `Smart Auto-Settle: Exceeded ₹${candidate.maxLimit} cash limit ${candidate.breachCount}× (Holding ₹${candidate.netCashInHand.toFixed(0)}). Assignments restricted until settlement verified.`
+        : `Smart Auto-Settle: Flagged for review (${candidate.breachCount}× limit breaches, Holding ₹${candidate.netCashInHand.toFixed(0)}).`;
+      return adminAction('rider-cod-restriction', { riderId: candidate.uid, flag: true, restrict: isRestrict, breaches: candidate.breachCount, reason });
+    }));
 
     await Promise.all(
       candidates.map((c) =>
@@ -1639,11 +1630,7 @@ export default function App() {
 
       const executeApprove = async () => {
         const now = Date.now();
-        await db.ref(`settlements/${settlementId}`).update({
-          status: 'APPROVED',
-          verifiedAt: now,
-          verifiedBy: authUser?.email || 'Admin',
-        });
+        await adminAction('cod-settlement', { settlementId, status: 'APPROVED' });
 
         const riderUid = record.riderUid || '';
         const rider = riderUid ? state.deliveryPartners[riderUid] : undefined;
@@ -1661,13 +1648,7 @@ export default function App() {
           smartSettleReport.config.autoClearOnSettlementVerify &&
           postBalance < threshold
         ) {
-          await db.ref(`deliveryPartners/${riderUid}`).update({
-            codReviewFlagged: false,
-            codAssignmentRestricted: false,
-            codRestrictionReason: '',
-            codSettlementVerifiedAt: now,
-            codAutoClearedAt: now,
-          });
+          await adminAction('rider-cod-restriction', { riderId: riderUid, flag: false, restrict: false, reason: '' });
           await logSecurityEvent({
             eventType: 'COD_SETTLEMENT_VERIFIED',
             actorEmail: authUser?.email || 'Admin',
@@ -1742,12 +1723,7 @@ export default function App() {
       const cleanNote = sanitizeText(rawNote).trim();
       setSavingNoteOrderId(orderId);
       try {
-        await db.ref(`orders/${orderId}`).update({
-          orderNotes: cleanNote,
-          orderNotesUpdatedAt: Date.now(),
-          orderNotesUpdatedBy: authUser?.email || 'Admin',
-          updatedAt: Date.now(),
-        });
+        await adminAction('order-update', { orderId, value: { orderNotes: cleanNote } });
         setOrderNoteDrafts((prev) => {
           const next = { ...prev };
           delete next[orderId];
@@ -1894,9 +1870,10 @@ export default function App() {
           ? `Duplicate UPI UTR (${normUtr}) Rejected`
           : 'Fake or Invalid UPI UTR Rejected';
       }
-      db.ref(`orders/${orderId}`)
-        .update(updates)
-        .then(() => {
+      void adminAction('order-update', { orderId, value: {
+        paymentStatus: newStatus === 'VERIFIED' ? 'paid' : 'rejected',
+        ...(newStatus === 'REJECTED' ? { status: 'cancelled', cancelledBy: 'ADMIN_FRAUD_CHECK', cancelReason: updates.cancelReason } : {}),
+      } }).then(() => {
           if (newStatus === 'REJECTED') {
             void logSecurityEvent({
               eventType: 'UTR_FRAUD_REJECTED',
@@ -1958,24 +1935,9 @@ export default function App() {
             cancelReason: sanitizeText(reason),
             updatedAt: Date.now(),
           };
-          if (shouldRefund && o.customerUid) {
-            updates.paymentStatus = 'REFUNDED';
-            db.ref(`customers/${o.customerUid}/walletBalance`).transaction(
-              (bal: number | null) =>
-                Number(bal || 0) + Number(o.totalAmount || 0)
-            );
-            db.ref(`walletTransactions/${o.customerUid}`).push({
-              type: 'CREDIT',
-              amount: Number(o.totalAmount || 0),
-              note: `Refund for cancelled Order #${orderId.slice(-6)}`,
-              createdAt: Date.now(),
-            });
-          }
-          db.ref(`orders/${orderId}`)
-            .update(updates)
-            .then(() =>
-              showToast(`Order #${orderId.slice(-6)} Cancelled!`, 'danger')
-            );
+          void adminAction('order-cancel-refund', { orderId, refund: shouldRefund && !!o.customerUid, reason: sanitizeText(reason) })
+            .then(() => showToast(`Order #${orderId.slice(-6)} Cancelled!`, 'danger'))
+            .catch((error) => showToast(error instanceof Error ? error.message : 'Order cancellation failed.', 'danger'));
         };
 
         const isPaidOnline =
@@ -2062,25 +2024,14 @@ export default function App() {
             }
           });
 
-          db.ref()
-            .update(updates)
-            .then(() => {
-              if (shouldRefund) {
-                paidOnlineIds.forEach((orderId) => {
-                  const o = state.orders[orderId];
-                  if (!o || !o.customerUid) return;
-                  db.ref(`customers/${o.customerUid}/walletBalance`).transaction(
-                    (bal: number | null) =>
-                      Number(bal || 0) + Number(o.totalAmount || 0)
-                  );
-                  db.ref(`walletTransactions/${o.customerUid}`).push({
-                    type: 'CREDIT',
-                    amount: Number(o.totalAmount || 0),
-                    note: `Refund for cancelled Order #${orderId.slice(-6)}`,
-                    createdAt: now,
-                  });
-                });
-              }
+          Promise.all(eligibleIds.map((orderId) => {
+            const order = state.orders[orderId];
+            return adminAction('order-cancel-refund', {
+              orderId,
+              refund: shouldRefund && paidOnlineIds.includes(orderId) && !!order?.customerUid,
+              reason: cleanReason,
+            });
+          })).then(() => {
               setSelectedOrderIds([]);
               showToast(
                 `🚫 ${eligibleIds.length} order(s) cancelled!${shouldRefund && paidOnlineIds.length > 0 ? ` (${paidOnlineIds.length} online payment(s) refunded)` : ''}`,
@@ -2114,18 +2065,9 @@ export default function App() {
   ) => {
     const now = Date.now();
     if (approve) {
-      db.ref(`menus/${storeId}/${itemId}`)
-        .update({
-          adminApproved: true,
-          approvalStatus: 'APPROVED',
-          rejectionReason: '',
-          approvedAt: now,
-          approvedBy: authUser?.email || 'Admin',
-          updatedAt: now,
-        })
-        .then(() =>
-          showToast('✅ Product approved & live for customer sale!', 'success')
-        );
+      void adminAction('product-review', { productId: itemId, approve: true })
+        .then(() => showToast('✅ Product approved & live for customer sale!', 'success'))
+        .catch((error) => showToast(error instanceof Error ? error.message : 'Product approval failed.', 'danger'));
     } else {
       setDialogConfig({
         mode: 'prompt',
@@ -2135,16 +2077,9 @@ export default function App() {
         confirmLabel: 'Reject Product',
         confirmVariant: 'danger',
         onConfirm: (reason) => {
-          db.ref(`menus/${storeId}/${itemId}`)
-            .update({
-              adminApproved: false,
-              approvalStatus: 'REJECTED',
-              rejectionReason: sanitizeText(reason || ''),
-              rejectedAt: now,
-              rejectedBy: authUser?.email || 'Admin',
-              updatedAt: now,
-            })
-            .then(() => showToast('❌ Product rejected.', 'danger'));
+          void adminAction('product-review', { productId: itemId, approve: false, reason: sanitizeText(reason || '') })
+            .then(() => showToast('❌ Product rejected.', 'danger'))
+            .catch((error) => showToast(error instanceof Error ? error.message : 'Product rejection failed.', 'danger'));
         },
       });
     }
@@ -2229,14 +2164,8 @@ export default function App() {
         (riderActiveLoadMap[bestRiderUid] || 0) + 1;
       const bestRider = state.deliveryPartners[bestRiderUid] || null;
 
-      db.ref(`orders/${orderId}`).update({
-        deliveryUid: bestRiderUid,
-        riderLat: bestRider?.lat || null,
-        riderLng: bestRider?.lng || null,
-        assignedAt: Date.now(),
-        riderAccepted: null,
-        updatedAt: Date.now(),
-      });
+      void adminAction('order-update', { orderId, value: { riderId: bestRiderUid } })
+        .catch((error) => showToast(error instanceof Error ? error.message : 'Rider assignment failed.', 'danger'));
       assignedCount++;
     });
 
@@ -2333,12 +2262,7 @@ export default function App() {
       confirmLabel: 'Resolve Ticket',
       confirmVariant: 'primary',
       onConfirm: (reply) => {
-        db.ref(`feedbacks/${id}`)
-          .update({
-            adminReply: sanitizeText(reply || ''),
-            status: 'RESOLVED',
-            resolvedAt: Date.now(),
-          })
+        adminAction('feedback-update', { feedbackId: id, reply: sanitizeText(reply || '') })
           .then(() => showToast('Feedback marked Resolved!', 'success'));
       },
     });
@@ -2886,17 +2810,7 @@ export default function App() {
     const reason = sanitizeText(restrictionReason.trim()).slice(0, 240);
     const note = sanitizeText(restrictionNote.trim()).slice(0, 500);
     try {
-      await db.ref(`customers/${restrictionTargetUid}`).update({
-        blocked: true,
-        restrictionStatus: 'ACTIVE',
-        restrictionType: 'FULL_ACCOUNT',
-        restrictionReason: reason,
-        restrictionNote: note,
-        restrictedAt: now,
-        restrictionExpiresAt: expiresAt,
-        restrictedBy: authUser?.email || authUser?.uid || 'Admin',
-        restrictionUpdatedAt: now,
-      });
+      await adminAction('customer-restriction', { customerId: restrictionTargetUid, blocked: true, reason, note, expiresAt });
       await logSecurityEvent({
         eventType: 'CUSTOMER_ACCOUNT_RESTRICTED',
         actorEmail: authUser?.email || 'Admin',
@@ -2920,13 +2834,7 @@ export default function App() {
     setRestrictionBusy(true);
     const now = Date.now();
     try {
-      await db.ref(`customers/${uid}`).update({
-        blocked: false,
-        restrictionStatus: 'LIFTED',
-        restrictionLiftedAt: now,
-        restrictionLiftedBy: authUser?.email || authUser?.uid || 'Admin',
-        restrictionUpdatedAt: now,
-      });
+      await adminAction('customer-restriction', { customerId: uid, blocked: false });
       await logSecurityEvent({
         eventType: 'CUSTOMER_ACCOUNT_RESTORED',
         actorEmail: authUser?.email || 'Admin',
