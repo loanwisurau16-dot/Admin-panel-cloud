@@ -569,7 +569,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
         updatedAt: Date.now(),
         updatedBy: adminEmail,
       };
-      await updateAdminDocument('admin/serviceAreaConfig', payload);
+      await updateAdminDocument('admin/serviceAreaConfig', payload as unknown as Record<string, unknown>);
       onToast('Service Area global delivery policy updated live!', 'success');
     } finally {
       setSavingPolicy(false);
