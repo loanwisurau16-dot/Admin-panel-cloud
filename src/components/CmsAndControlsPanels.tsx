@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { db } from '../firebase';
+import { setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
 import { AdminSettings, CategoryConfig, DEFAULT_CATEGORIES } from '../types';
 import { sanitizeText } from '../utils/helpers';
 import { DialogConfig } from './ActionDialogModal';
@@ -239,8 +239,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       updatedAt: Date.now(),
     };
 
-    db.ref('admin/settings')
-      .update(payload)
+    updateAdminDocument('admin/settings', payload)
       .then(() =>
         onToast('🎉 Customer App UI, Referral & Rules published live!', 'success')
       )
@@ -286,8 +285,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
     } else {
       nextCats.push(catObj);
     }
-    db.ref('admin/settings/customCategories')
-      .set(nextCats)
+    setAdminDocument('admin/settings/customCategories', nextCats)
       .then(() => {
         setCatModalOpen(false);
         onToast('Category updated live!', 'success');
@@ -308,8 +306,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       onConfirm: () => {
         const nextCats = [...categories];
         nextCats.splice(idx, 1);
-        db.ref('admin/settings/customCategories')
-          .set(nextCats)
+        setAdminDocument('admin/settings/customCategories', nextCats)
           .then(() => onToast('Category removed.', 'info'))
           .catch((error: unknown) => {
             console.error('Failed to delete category:', error);
@@ -328,8 +325,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       confirmLabel: 'Reset Defaults',
       confirmVariant: 'warning',
       onConfirm: () => {
-        db.ref('admin/settings/customCategories')
-          .set(DEFAULT_CATEGORIES)
+        setAdminDocument('admin/settings/customCategories', DEFAULT_CATEGORIES)
           .then(() => onToast('Default categories restored!', 'success'))
           .catch((error: unknown) => {
             console.error('Failed to reset categories:', error);
