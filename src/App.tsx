@@ -559,8 +559,7 @@ export default function App() {
     switchPanel,
   ]);
 
-  // Cloudflare JWT session verification. Firebase database modules are
-  // intentionally retained until their API migrations are completed.
+  // Cloudflare JWT session verification; this panel uses Cloudflare APIs only.
   useEffect(() => {
     let mounted = true;
     const syncSession = async () => {
@@ -619,7 +618,7 @@ export default function App() {
     []
   );
 
-  // Realtime Firebase DB listeners (attached only when verified Admin is logged in)
+  // D1-backed Admin data projection handlers (attached only when verified Admin is logged in)
   useEffect(() => {
     if (!authUser) return;
 
@@ -959,7 +958,7 @@ export default function App() {
       }));
     };
 
-    // Admin configuration documents are loaded from Cloudflare D1, not Firebase.
+    // Admin configuration documents are loaded from Cloudflare D1.
     const loadAdminDocuments = async () => {
       try {
         const documents = await listAdminDocuments('admin/');
@@ -992,8 +991,7 @@ export default function App() {
     };
     void loadAdminDocuments();
 
-    // Orders are read from Cloudflare D1. Existing Firebase order writes remain
-    // temporarily enabled until their secure Cloudflare action endpoints are migrated.
+    // Orders are read and modified through authenticated Cloudflare D1 action APIs.
     const ordersController = new AbortController();
     const adminToken = getAdminToken();
     if (adminToken) {
@@ -1019,7 +1017,7 @@ export default function App() {
     } else {
       showToast('Admin session token missing. Please sign in again.', 'danger');
     }
-    // Rider directory is sourced from Cloudflare D1, not the legacy Firebase deliveryPartners node.
+    // Rider directory is sourced from Cloudflare D1.
     const ridersController = new AbortController();
     const ridersToken = getAdminToken();
     if (ridersToken) {
@@ -1066,7 +1064,7 @@ export default function App() {
         });
     }
 
-    // Load all remaining dashboard collections from Cloudflare D1 (never Firebase).
+    // Load all remaining dashboard collections from Cloudflare D1.
     const dashboardController = new AbortController();
     const dashboardToken = getAdminToken();
     if (dashboardToken) {
