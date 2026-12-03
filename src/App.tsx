@@ -1198,6 +1198,200 @@ export default function App() {
     };
   }, [authUser, maybePushNotify, showToast]);
 
+  // Keep the authenticated Admin data fresh without a full page reload.
+  // Poll only while visible/online and never allow overlapping refresh batches.
+  useEffect(() => {
+    if (!authUser) return;
+    let cancelled = false;
+    let inFlight = false;
+    const refreshAdminPanels = async () => {
+      if (cancelled || inFlight || document.visibilityState !== 'visible' || !navigator.onLine) return;
+      const token = getAdminToken();
+      if (!token) return;
+      inFlight = true;
+      const headers = { Authorization: `Bearer ${token}` };
+      try {
+        const results = await Promise.allSettled([
+          fetch(`${CLOUDFLARE_API_BASE}/api/admin/orders`, { headers }),
+          fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders`, { headers }),
+          fetch(`${CLOUDFLARE_API_BASE}/api/admin/dashboard-data`, { headers }),
+        ]);
+        if (cancelled) return;
+
+        const readPayload = async (result: PromiseSettledResult<Response>) => {
+          if (result.status !== 'fulfilled') return null;
+          const response = result.value;
+          if (!response.ok) return null;
+          const payload = await response.json().catch(() => null);
+          return payload?.success === true ? payload : null;
+        };
+        const [ordersPayload, ridersPayload, dashboardPayload] = await Promise.all(results.map(readPayload));
+        if (cancelled) return;
+
+        if (ordersPayload) {
+          setState((prev) => ({
+            ...prev,
+            orders: mapCloudflareOrdersToAdminState(ordersPayload.orders || []),
+          }));
+        }
+
+        if (ridersPayload) {
+          const riders: AdminState['deliveryPartners'] = {};
+          (ridersPayload.riders || []).forEach((rider: any) => {
+            if (!rider?.id || rider.role !== 'rider' || rider.status !== 'active') return;
+            riders[rider.id] = {
+              name: rider.name || 'Rider',
+              email: rider.email || '',
+              phone: rider.phone || '',
+              vehicle: rider.vehicle_type || rider.vehicle_number || '',
+              upiId: rider.upi_id || '',
+              adminNote: rider.admin_note || '',
+              approved: rider.approved === true || Number(rider.approved) === 1,
+              online: rider.online === true || Number(rider.online) === 1,
+              suspended: rider.suspended === true || Number(rider.suspended) === 1,
+              codReviewFlagged: rider.cod_review_flagged === true || Number(rider.cod_review_flagged) === 1,
+              codAssignmentRestricted: rider.cod_assignment_restricted === true || Number(rider.cod_assignment_restricted) === 1,
+              codLimitBreaches: Number(rider.cod_limit_breaches || 0),
+              codRestrictionReason: rider.cod_restriction_reason || '',
+              codAutoClearedAt: rider.cod_auto_cleared_at ? new Date(rider.cod_auto_cleared_at).getTime() : undefined,
+              codSettlementVerifiedAt: rider.cod_settlement_verified_at ? new Date(rider.cod_settlement_verified_at).getTime() : undefined,
+              lat: rider.current_latitude == null ? undefined : Number(rider.current_latitude),
+              lng: rider.current_longitude == null ? undefined : Number(rider.current_longitude),
+            };
+          });
+          setState((prev) => ({ ...prev, deliveryPartners: riders }));
+        }
+
+        if (dashboardPayload) {
+          const keyed = (rows: any[]) => Object.fromEntries((rows || []).map((row) => [row.id, row]));
+          const restaurants = Object.fromEntries((dashboardPayload.stores || []).map((store: any) => [store.id, {
+            name: store.name || 'Store',
+            ownerUid: store.owner_id || '',
+            ownerName: store.owner_name || '',
+            email: store.owner_email || '',
+            phone: store.owner_phone || '',
+            address: store.address || '',
+            lat: store.latitude == null ? undefined : Number(store.latitude),
+            lng: store.longitude == null ? undefined : Number(store.longitude),
+            approved: String(store.status || '').toLowerCase() === 'active',
+            status: store.status || 'pending',
+            createdAt: store.created_at || '',
+          }]));
+          const menus: AdminState['menus'] = {};
+          (dashboardPayload.products || []).forEach((product: any) => {
+            const storeId = String(product.store_id || '');
+            if (!storeId || !product.id) return;
+            if (!menus[storeId]) menus[storeId] = {};
+            menus[storeId][product.id] = {
+              name: product.name || 'Product',
+              description: product.description || '',
+              price: Number(product.price_paise || 0) / 100,
+              stock: Number(product.stock || 0),
+              imageUrl: product.image_key || '',
+              adminApproved: true,
+              approvalStatus: Number(product.active) === 1 ? 'APPROVED' : 'REJECTED',
+              active: Number(product.active) === 1,
+              storeId,
+            } as any;
+          });
+          const customers = Object.fromEntries((dashboardPayload.customers || []).map((customer: any) => [customer.id, {
+            name: customer.name || 'Customer',
+            email: customer.email || '',
+            phone: customer.phone || '',
+            walletBalance: Number(customer.balance_paise || 0) / 100,
+            banned: customer.status === 'blocked',
+            status: customer.status || 'active',
+            createdAt: customer.created_at || '',
+          }]));
+          const settlements = Object.fromEntries((dashboardPayload.settlements || []).map((item: any) => [item.id, {
+            riderUid: item.rider_id || '',
+            riderName: item.rider_name || 'Rider',
+            riderPhone: item.rider_phone || '',
+            amount: Number(item.amount_paise || 0) / 100,
+            status: String(item.status || 'pending').toUpperCase(),
+            paymentReference: item.payment_reference || '',
+            note: item.rider_note || '',
+            adminNote: item.admin_note || '',
+            createdAt: item.created_at || '',
+          }]));
+          const storePayouts = Object.fromEntries((dashboardPayload.storePayouts || []).map((item: any) => [item.id, {
+            storeId: item.store_id || '',
+            storeName: item.store_name || 'Store',
+            amount: Number(item.amount_paise || 0) / 100,
+            status: item.status || 'PENDING',
+            paymentReference: item.payment_reference || '',
+            paymentMode: item.payment_mode || 'UPI',
+            adminNote: item.admin_note || '',
+            createdAt: item.created_at || '',
+          }]));
+          const riderPayouts = Object.fromEntries((dashboardPayload.riderPayouts || []).map((item: any) => [item.id, {
+            riderUid: item.rider_id || '',
+            riderName: item.rider_name || 'Rider',
+            riderPhone: item.rider_phone || '',
+            amount: Number(item.amount_paise || 0) / 100,
+            upiId: item.upi_id_snapshot || '',
+            status: String(item.status || 'pending').toUpperCase(),
+            riderNote: item.rider_note || '',
+            adminNote: item.admin_note || '',
+            paymentReference: item.payment_reference || '',
+            createdAt: item.created_at || '',
+          }]));
+          const walletRequests = Object.fromEntries((dashboardPayload.walletRequests || []).map((item: any) => [item.id, {
+            customerUid: item.customer_id || '',
+            customerName: item.customer_name || 'Customer',
+            customerPhone: item.customer_phone || '',
+            type: item.type || 'DEPOSIT',
+            amount: Number(item.amount_paise || 0) / 100,
+            utr: item.utr || '',
+            status: item.status || 'PENDING',
+            adminNote: item.admin_note || '',
+            createdAt: item.created_at || '',
+          }]));
+          const feedbacks = Object.fromEntries((dashboardPayload.feedbacks || []).map((item: any) => [item.id, {
+            userUid: item.user_id || '',
+            role: 'RIDER',
+            name: item.name || 'Rider',
+            phone: item.phone || '',
+            subject: item.subject || 'Feedback',
+            message: item.message || '',
+            status: String(item.status || 'open').toUpperCase(),
+            adminReply: item.admin_reply || '',
+            createdAt: item.created_at || '',
+          }]));
+          setState((prev) => ({
+            ...prev,
+            restaurants,
+            menus,
+            customers,
+            settlements,
+            storePayouts,
+            riderPayouts,
+            walletRequests,
+            feedbacks,
+          }));
+        }
+      } catch (error) {
+        if (!cancelled) console.error('Admin background refresh failed:', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshAdminPanels();
+    };
+    const onOnline = () => void refreshAdminPanels();
+    void refreshAdminPanels();
+    const timer = window.setInterval(() => void refreshAdminPanels(), 20000);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('online', onOnline);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [authUser?.uid]);
+
   const commissionPercent =
     state.settings.commissionPercent !== undefined
       ? Number(state.settings.commissionPercent)
