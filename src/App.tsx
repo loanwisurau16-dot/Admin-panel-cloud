@@ -5156,10 +5156,10 @@ export default function App() {
                                     type="button"
                                     className="btn btn-info btn-sm"
                                     onClick={() =>
-                                      adminAction('order-update', { orderId, value: { paymentStatus: 'refunded' } })
+                                      adminAction('order-refund', { orderId })
                                         .then(() =>
                                           showToast(
-                                            'Marked as UPI Refunded!',
+                                            'UPI refund credited to customer wallet.',
                                             'info'
                                           )
                                         )
