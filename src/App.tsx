@@ -1917,7 +1917,7 @@ export default function App() {
       const cleanNote = sanitizeText(rawNote).trim();
       setSavingNoteOrderId(orderId);
       try {
-        await adminAction('order-update', { orderId, value: { orderNotes: cleanNote } });
+        await adminAction('order-note-update', { orderId, note: cleanNote });
         setOrderNoteDrafts((prev) => {
           const next = { ...prev };
           delete next[orderId];
@@ -2064,10 +2064,11 @@ export default function App() {
           ? `Duplicate UPI UTR (${normUtr}) Rejected`
           : 'Fake or Invalid UPI UTR Rejected';
       }
-      void adminAction('order-update', { orderId, value: {
-        paymentStatus: newStatus === 'VERIFIED' ? 'paid' : 'rejected',
-        ...(newStatus === 'REJECTED' ? { status: 'cancelled', cancelledBy: 'ADMIN_FRAUD_CHECK', cancelReason: updates.cancelReason } : {}),
-      } }).then(() => {
+      void adminAction('upi-payment-review', {
+        orderId,
+        approve: newStatus === 'VERIFIED',
+        reason: updates.cancelReason || 'Fake or invalid UPI payment proof rejected by Admin',
+      }).then(() => {
           if (newStatus === 'REJECTED') {
             void logSecurityEvent({
               eventType: 'UTR_FRAUD_REJECTED',
@@ -2942,7 +2943,7 @@ export default function App() {
     const reason = sanitizeText(restrictionReason.trim()).slice(0, 240);
     const note = sanitizeText(restrictionNote.trim()).slice(0, 500);
     try {
-      await adminAction('customer-restriction', { customerId: restrictionTargetUid, blocked: true, reason, note, expiresAt });
+      await adminAction('customer-update', { customerId: restrictionTargetUid, value: { blocked: true, restrictionReason: reason, restrictionNote: note, restrictionExpiresAt: expiresAt } });
       await logSecurityEvent({
         eventType: 'CUSTOMER_ACCOUNT_RESTRICTED',
         actorEmail: authUser?.email || 'Admin',
@@ -2966,7 +2967,7 @@ export default function App() {
     setRestrictionBusy(true);
     const now = Date.now();
     try {
-      await adminAction('customer-restriction', { customerId: uid, blocked: false });
+      await adminAction('customer-update', { customerId: uid, value: { blocked: false, restrictionReason: '', restrictionNote: '', restrictionExpiresAt: null } });
       await logSecurityEvent({
         eventType: 'CUSTOMER_ACCOUNT_RESTORED',
         actorEmail: authUser?.email || 'Admin',
