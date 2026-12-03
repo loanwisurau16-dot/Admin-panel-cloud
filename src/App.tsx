@@ -2359,7 +2359,7 @@ export default function App() {
         (riderActiveLoadMap[bestRiderUid] || 0) + 1;
       const bestRider = state.deliveryPartners[bestRiderUid] || null;
 
-      void adminAction('order-update', { orderId, value: { riderId: bestRiderUid } })
+      void confirmCloudflareRiderAssignment(orderId, bestRiderUid)
         .catch((error) => showToast(error instanceof Error ? error.message : 'Rider assignment failed.', 'danger'));
       assignedCount++;
     });
@@ -2457,7 +2457,7 @@ export default function App() {
       confirmLabel: 'Resolve Ticket',
       confirmVariant: 'primary',
       onConfirm: (reply) => {
-        adminAction('feedback-update', { feedbackId: id, reply: sanitizeText(reply || '') })
+        adminAction('feedback-resolve', { feedbackId: id, reply: sanitizeText(reply || '') })
           .then(() => showToast('Feedback marked Resolved!', 'success'));
       },
     });
@@ -2616,7 +2616,7 @@ export default function App() {
         },
       };
     });
-    void adminAction('order-update', { orderId, value: { billPrinted: true, billPrintedAt: printedAt } }).catch(() => {
+    void adminAction('bill-printed', { orderId }).catch(() => {
       // Keep the print action available even if the indicator cannot be saved.
     });
     setPrintOrder({ id: orderId, order: o });
