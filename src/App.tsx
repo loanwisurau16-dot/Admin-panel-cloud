@@ -1263,7 +1263,6 @@ export default function App() {
         }
 
         if (dashboardPayload) {
-          const keyed = (rows: any[]) => Object.fromEntries((rows || []).map((row) => [row.id, row]));
           const restaurants = Object.fromEntries((dashboardPayload.stores || []).map((store: any) => [store.id, {
             name: store.name || 'Store',
             ownerUid: store.owner_id || '',
