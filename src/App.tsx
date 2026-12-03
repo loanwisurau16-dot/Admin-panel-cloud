@@ -2764,7 +2764,7 @@ export default function App() {
       setRestrictionNote('');
     } catch (error) {
       console.error('Failed to restrict customer account', error);
-      showToast('Could not restrict this account. Check Firebase rules and connection.', 'danger');
+      showToast('Could not restrict this account. Check the Cloudflare D1 API connection and Admin permissions.', 'danger');
     } finally {
       setRestrictionBusy(false);
     }
@@ -2786,7 +2786,7 @@ export default function App() {
       showToast('Customer restriction lifted.', 'success');
     } catch (error) {
       console.error('Failed to lift customer restriction', error);
-      showToast('Could not lift restriction. Check Firebase rules and connection.', 'danger');
+      showToast('Could not lift restriction. Check the Cloudflare D1 API connection and Admin permissions.', 'danger');
     } finally {
       setRestrictionBusy(false);
     }
