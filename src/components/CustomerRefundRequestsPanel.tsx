@@ -16,6 +16,12 @@ const formatDate = (value?: number | string) => {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 };
 
+const timestamp = (value?: number | string) => {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  const parsed = Date.parse(String(value || ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
 export const CustomerRefundRequestsPanel: React.FC<CustomerRefundRequestsPanelProps> = ({
   active,
   onToast,
@@ -77,7 +83,7 @@ export const CustomerRefundRequestsPanel: React.FC<CustomerRefundRequestsPanelPr
     }
   };
 
-  const sorted = [...requests].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  const sorted = [...requests].sort((a, b) => timestamp(b.createdAt) - timestamp(a.createdAt));
 
   return (
     <div className="card" style={{ marginBottom: 18, border: '1.5px solid #7c3aed' }}>
