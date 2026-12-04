@@ -1225,7 +1225,7 @@ export const ControlsPanel: React.FC<{
     storeAnnouncement: '',
     allowStoreProductEdit: true,
     allowStoreQuickSeed: true,
-    riderBaseFee: 25,
+    riderBaseFee: 20,
     maxRiderCashLimit: 3000,
     riderAcceptTimeoutSec: 45,
     riderAnnouncement: '',
@@ -1295,12 +1295,7 @@ export const ControlsPanel: React.FC<{
       storeAnnouncement: settings.storeAnnouncement || '',
       allowStoreProductEdit: settings.allowStoreProductEdit !== false,
       allowStoreQuickSeed: settings.allowStoreQuickSeed !== false,
-      riderBaseFee:
-        settings.riderBaseFee !== undefined
-          ? settings.riderBaseFee
-          : settings.deliveryCharge !== undefined
-            ? settings.deliveryCharge
-            : 25,
+      riderBaseFee: settings.riderMinTripEarning ?? settings.riderBaseFee ?? 20,
       maxRiderCashLimit:
         settings.maxRiderCashLimit !== undefined
           ? settings.maxRiderCashLimit
@@ -1370,13 +1365,13 @@ export const ControlsPanel: React.FC<{
     ];
     if (
       riderEarningValues.some((value) => !Number.isFinite(value)) ||
-      ctrl.riderMinTripEarning < 0 ||
+      ctrl.riderMinTripEarning <= 0 ||
       ctrl.riderBaseDistanceKm < 0 ||
       ctrl.riderPerKmRate < 0 ||
       ctrl.distanceRoadMultiplier < 0.1 ||
       ctrl.distanceRoadMultiplier > 5
     ) {
-      onToast('Rider earning: minimum, included KM aur per-KM rate valid rakhein; road multiplier 0.1–5 ke beech ho.', 'danger');
+      onToast('Minimum trip earning ₹0 se zyada honi chahiye; included KM aur rate valid rakhein; road multiplier 0.1–5 ke beech ho.', 'danger');
       return;
     }
     const thresholdNum = Math.max(500, Number(ctrl.fleetCodRiskThreshold || 15000));
@@ -1395,7 +1390,7 @@ export const ControlsPanel: React.FC<{
       storeAnnouncement: sanitizeText(ctrl.storeAnnouncement.trim()),
       allowStoreProductEdit: ctrl.allowStoreProductEdit,
       allowStoreQuickSeed: ctrl.allowStoreQuickSeed,
-      riderBaseFee: Number(ctrl.riderBaseFee || 25),
+      riderBaseFee: Number(ctrl.riderMinTripEarning || 20),
       maxRiderCashLimit: Number(ctrl.maxRiderCashLimit || 3000),
       riderAcceptTimeoutSec: Number(ctrl.riderAcceptTimeoutSec || 45),
       riderAnnouncement: sanitizeText(ctrl.riderAnnouncement.trim()),
@@ -1846,20 +1841,6 @@ export const ControlsPanel: React.FC<{
               marginBottom: '1rem',
             }}
           >
-            <div className="form-group">
-              <label>Rider Earning Per Order/Stop (₹)</label>
-              <input
-                type="number"
-                className="form-input"
-                min={5}
-                max={500}
-                value={ctrl.riderBaseFee}
-                onChange={(e) =>
-                  setCtrl({ ...ctrl, riderBaseFee: Number(e.target.value) })
-                }
-                required
-              />
-            </div>
             <div className="form-group">
               <label>Rider Max COD Cash Limit (₹)</label>
               <input
