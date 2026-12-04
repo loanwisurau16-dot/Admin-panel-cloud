@@ -176,6 +176,16 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
 
   const handleSaveCms = (e: React.FormEvent) => {
     e.preventDefault();
+    const plusPrice = Number(cms.plusPlanPrice);
+    const plusDays = Number(cms.plusValidityDays);
+    if (cms.allowChutkiPlus && (!Number.isFinite(plusPrice) || plusPrice <= 0)) {
+      onToast('Chutki Plus active hai, isliye plan price ₹1 ya usse zyada set karein.', 'danger');
+      return;
+    }
+    if (!Number.isInteger(plusDays) || plusDays < 1 || plusDays > 365) {
+      onToast('Chutki Plus validity 1 se 365 whole days ke beech honi chahiye.', 'danger');
+      return;
+    }
     const payload: AdminSettings = {
       appBrandName: sanitizeText(cms.appBrandName.trim()),
       expressEtaText: sanitizeText(cms.expressEtaText.trim()),
@@ -245,7 +255,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       )
       .catch((error: unknown) => {
         console.error('Failed to publish Customer App settings:', error);
-        onToast('Could not publish Customer App settings. Check Admin permissions and Firebase rules.', 'danger');
+        onToast('Could not publish Customer App settings. Check the Cloudflare connection and Admin permissions.', 'danger');
       });
   };
 
@@ -292,7 +302,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       })
       .catch((error: unknown) => {
         console.error('Failed to save category:', error);
-        onToast('Could not save category. Check Firebase rules and connection.', 'danger');
+        onToast('Could not save category. Check the Cloudflare connection and Admin permissions.', 'danger');
       });
   };
 
@@ -1282,6 +1292,24 @@ export const ControlsPanel: React.FC<{
 
   const handleSaveControls = (e: React.FormEvent) => {
     e.preventDefault();
+    const limitPairs = [
+      ['Customer deposit', ctrl.minCustomerDeposit, ctrl.maxCustomerDeposit],
+      ['Customer withdrawal', ctrl.minCustomerWithdraw, ctrl.maxCustomerWithdraw],
+      ['Rider payout', ctrl.minRiderPayout, ctrl.maxRiderPayout],
+      ['Rider COD deposit', ctrl.minRiderCodDeposit, ctrl.maxRiderCodDeposit],
+      ['Store payout', ctrl.minStorePayout, ctrl.maxStorePayout],
+    ] as const;
+    for (const [label, minimum, maximum] of limitPairs) {
+      if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum <= 0 || maximum < minimum) {
+        onToast(`${label}: maximum limit minimum limit se kam nahi ho sakti; dono values positive honi chahiye.`, 'danger');
+        return;
+      }
+    }
+    const commissionPercent = Number(ctrl.commissionPercent);
+    if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 100) {
+      onToast('Commission percentage 0 se 100 ke beech hona chahiye.', 'danger');
+      return;
+    }
     const thresholdNum = Math.max(500, Number(ctrl.fleetCodRiskThreshold || 15000));
     const payload: AdminSettings = {
       minCustomerDeposit: Number(ctrl.minCustomerDeposit || 50),
@@ -1294,7 +1322,7 @@ export const ControlsPanel: React.FC<{
       maxRiderCodDeposit: Number(ctrl.maxRiderCodDeposit || 25000),
       minStorePayout: Number(ctrl.minStorePayout || 10),
       maxStorePayout: Number(ctrl.maxStorePayout || 50000),
-      commissionPercent: Number(ctrl.commissionPercent || 5),
+      commissionPercent,
       storeAnnouncement: sanitizeText(ctrl.storeAnnouncement.trim()),
       allowStoreProductEdit: ctrl.allowStoreProductEdit,
       allowStoreQuickSeed: ctrl.allowStoreQuickSeed,
@@ -1339,7 +1367,7 @@ export const ControlsPanel: React.FC<{
       )
       .catch((error: unknown) => {
         console.error('Failed to sync Admin controls:', error);
-        onToast('Could not sync panel controls. Check Admin permissions and Firebase rules.', 'danger');
+        onToast('Could not sync panel controls. Check the Cloudflare connection and Admin permissions.', 'danger');
       });
   };
 
