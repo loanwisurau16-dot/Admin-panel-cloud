@@ -1230,10 +1230,10 @@ export const ControlsPanel: React.FC<{
     riderAcceptTimeoutSec: 45,
     riderAnnouncement: '',
     distanceEarningsEnabled: true,
-    riderPerKmRate: 10,
+    riderPerKmRate: 6,
     riderDistanceBasePay: 0,
-    riderBaseDistanceKm: 0,
-    riderMinTripEarning: 0,
+    riderBaseDistanceKm: 2,
+    riderMinTripEarning: 20,
     distanceRoadMultiplier: 1,
     dailyTripTarget: 10,
     dailyBonusAmount: 100,
@@ -1311,10 +1311,10 @@ export const ControlsPanel: React.FC<{
           : 45,
       riderAnnouncement: settings.riderAnnouncement || '',
       distanceEarningsEnabled: settings.distanceEarningsEnabled !== false,
-      riderPerKmRate: settings.riderPerKmRate ?? 10,
+      riderPerKmRate: settings.riderPerKmRate ?? 6,
       riderDistanceBasePay: settings.riderDistanceBasePay ?? 0,
-      riderBaseDistanceKm: settings.riderBaseDistanceKm ?? 0,
-      riderMinTripEarning: settings.riderMinTripEarning ?? 0,
+      riderBaseDistanceKm: settings.riderBaseDistanceKm ?? 2,
+      riderMinTripEarning: settings.riderMinTripEarning ?? 20,
       distanceRoadMultiplier: settings.distanceRoadMultiplier ?? 1,
       dailyTripTarget: settings.dailyTripTarget ?? 10,
       dailyBonusAmount: settings.dailyBonusAmount ?? 100,
@@ -1360,6 +1360,23 @@ export const ControlsPanel: React.FC<{
     const commissionPercent = Number(ctrl.commissionPercent);
     if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 100) {
       onToast('Commission percentage 0 se 100 ke beech hona chahiye.', 'danger');
+      return;
+    }
+    const riderEarningValues = [
+      ctrl.riderMinTripEarning,
+      ctrl.riderBaseDistanceKm,
+      ctrl.riderPerKmRate,
+      ctrl.distanceRoadMultiplier,
+    ];
+    if (
+      riderEarningValues.some((value) => !Number.isFinite(value)) ||
+      ctrl.riderMinTripEarning < 0 ||
+      ctrl.riderBaseDistanceKm < 0 ||
+      ctrl.riderPerKmRate < 0 ||
+      ctrl.distanceRoadMultiplier < 0.1 ||
+      ctrl.distanceRoadMultiplier > 5
+    ) {
+      onToast('Rider earning: minimum, included KM aur per-KM rate valid rakhein; road multiplier 0.1–5 ke beech ho.', 'danger');
       return;
     }
     const thresholdNum = Math.max(500, Number(ctrl.fleetCodRiskThreshold || 15000));
