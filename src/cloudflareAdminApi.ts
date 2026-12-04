@@ -100,6 +100,40 @@ export async function reviewStoreApplication(
   });
 }
 
+export interface CustomerRefundRequestRecord {
+  id: string;
+  orderId?: string;
+  customerId?: string;
+  storeId?: string;
+  amountPaise?: number;
+  reason?: string;
+  method?: string;
+  note?: string;
+  status?: string;
+  createdAt?: number | string;
+  adminNote?: string;
+  reviewedAt?: number | string;
+  reviewedBy?: string;
+}
+
+export interface AdminRefundDashboardData {
+  success: boolean;
+  refundRequests?: CustomerRefundRequestRecord[];
+  customers?: Array<{ id: string; name?: string; phone?: string }>;
+}
+
+export async function getCustomerRefundDashboard(): Promise<AdminRefundDashboardData> {
+  return request<AdminRefundDashboardData>('/api/admin/dashboard-data', { method: 'GET' });
+}
+
+export async function reviewCustomerRefund(
+  refundId: string,
+  approve: boolean,
+  adminNote = ''
+): Promise<void> {
+  await adminAction('customer-refund-review', { refundId, approve, adminNote });
+}
+
 export async function adminAction<T = Record<string, unknown>>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
   return request<T>('/api/admin/actions', {
     method: 'POST',

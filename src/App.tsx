@@ -21,6 +21,7 @@ import { SecurityCenterPanel } from './components/SecurityCenterPanel';
 import { ServiceAreasPanel } from './components/ServiceAreasPanel';
 import { SessionLockModal } from './components/SessionLockModal';
 import { StoreApplicationsPanel } from './components/StoreApplicationsPanel';
+import { CustomerRefundRequestsPanel } from './components/CustomerRefundRequestsPanel';
 import { SmartAutoSettlePanel } from './components/SmartAutoSettlePanel';
 import { SmartInsightsCard } from './components/SmartInsightsCard';
 import { SystemHealthCard } from './components/SystemHealthCard';
@@ -5008,6 +5009,7 @@ export default function App() {
               id="panel-upi"
               className={`panel-section ${activePanel === 'upi' ? 'active' : ''}`}
             >
+              <CustomerRefundRequestsPanel active={activePanel === 'upi'} onToast={showToast} />
               <div className="card">
                 <div className="card-title">
                   <span>Customer UPI Verifications, Screenshots &amp; Refunds</span>
