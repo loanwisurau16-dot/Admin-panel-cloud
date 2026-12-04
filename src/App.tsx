@@ -889,7 +889,8 @@ export default function App() {
       'privacyPolicyUrl','agreementHash','updatedAt'
     ];
     const onSettings = (snap: { val: () => AdminState['settings'] | null }) => {
-      const settings = snap.val() || {};
+      // Card gateway is intentionally disabled for this Cloudflare checkout.
+      const settings = { ...(snap.val() || {}), allowCardPayment: false } as AdminState['settings'];
       setState((prev) => ({ ...prev, settings }));
       const publicSettings: Record<string, unknown> = {};
       PUBLIC_SETTINGS_KEYS.forEach((key) => {
