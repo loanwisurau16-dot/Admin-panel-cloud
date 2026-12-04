@@ -320,7 +320,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
           .then(() => onToast('Category removed.', 'info'))
           .catch((error: unknown) => {
             console.error('Failed to delete category:', error);
-            onToast('Could not delete category. Check Firebase rules and connection.', 'danger');
+            onToast('Could not delete category. Check the Cloudflare connection and Admin permissions.', 'danger');
           });
       },
     });
@@ -339,7 +339,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
           .then(() => onToast('Default categories restored!', 'success'))
           .catch((error: unknown) => {
             console.error('Failed to reset categories:', error);
-            onToast('Could not reset categories. Check Firebase rules and connection.', 'danger');
+            onToast('Could not reset categories. Check the Cloudflare connection and Admin permissions.', 'danger');
           });
       },
     });
@@ -358,7 +358,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
               (UI, Theme, Referral &amp; Offers)
             </span>
             <small style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-              Live updates in the Chutki Customer App through Firebase real-time settings.
+              Published settings are saved in Cloudflare D1 and loaded by the Chutki Customer App.
             </small>
           </div>
 
