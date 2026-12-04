@@ -10,7 +10,7 @@ const CMS_PUBLIC_SETTING_KEYS = [
   'deliveryCharge','minOrderAmount','handlingFee','activeCouponCode','activeCouponDiscount',
   'couponMinOrder','upiId','referrerBonus','refereeBonus','allowCod','allowUpi',
   'allowCoupons','allowVoiceSearch','allowReferrals','showHeroBanner','maintenanceMode',
-  'maintenanceMessage','announcementActive','announcementText','allowCardPayment',
+  'maintenanceMessage','announcementActive','announcementText','customCategories','allowCardPayment',
   'allowWalletPayment','allowCashback','allowChutkiPlus','allowDeliveryQr',
   'allowFavoriteStores','allowRefundRequests','allowRiderTip','allowScheduledDelivery',
   'allowStoreQuickAdd','allowStoreRatings','blockCodForFlaggedUsers','enforceStockLimits',
@@ -33,6 +33,11 @@ const CONTROLS_PUBLIC_SETTING_KEYS = [
   'agreementUpdatedAt','allowRiderPassTrip','allowRiderSos','supportPhone',
   'supportWhatsapp','supportEmail','supportHours',
 ] as const;
+
+async function saveCustomCategoriesAndPublish(categories: CategoryConfig[]): Promise<void> {
+  await setAdminDocument('admin/settings/customCategories', categories);
+  await updateAdminDocument('publicSettings', { customCategories: categories });
+}
 
 async function saveAdminSettingsAndPublishPublic(
   payload: AdminSettings,
@@ -343,10 +348,10 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
     } else {
       nextCats.push(catObj);
     }
-    setAdminDocument('admin/settings/customCategories', nextCats)
+    saveCustomCategoriesAndPublish(nextCats)
       .then(() => {
         setCatModalOpen(false);
-        onToast('Category updated live!', 'success');
+        onToast('Category updated and published to Customer App!', 'success');
       })
       .catch((error: unknown) => {
         console.error('Failed to save category:', error);
@@ -364,8 +369,8 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       onConfirm: () => {
         const nextCats = [...categories];
         nextCats.splice(idx, 1);
-        setAdminDocument('admin/settings/customCategories', nextCats)
-          .then(() => onToast('Category removed.', 'info'))
+        saveCustomCategoriesAndPublish(nextCats)
+          .then(() => onToast('Category removed from Customer App.', 'info'))
           .catch((error: unknown) => {
             console.error('Failed to delete category:', error);
             onToast('Could not delete category. Check the Cloudflare connection and Admin permissions.', 'danger');
@@ -383,8 +388,8 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       confirmLabel: 'Reset Defaults',
       confirmVariant: 'warning',
       onConfirm: () => {
-        setAdminDocument('admin/settings/customCategories', DEFAULT_CATEGORIES)
-          .then(() => onToast('Default categories restored!', 'success'))
+        saveCustomCategoriesAndPublish(DEFAULT_CATEGORIES)
+          .then(() => onToast('Default categories restored and published!', 'success'))
           .catch((error: unknown) => {
             console.error('Failed to reset categories:', error);
             onToast('Could not reset categories. Check the Cloudflare connection and Admin permissions.', 'danger');
