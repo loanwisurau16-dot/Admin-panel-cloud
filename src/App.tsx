@@ -1165,7 +1165,7 @@ export default function App() {
         }]));
         const feedbacks = Object.fromEntries((payload.feedbacks || []).map((item: any) => [item.id, {
           userUid: item.user_id || '',
-          role: 'RIDER',
+          role: String(item.role || 'RIDER').toUpperCase(),
           name: item.name || 'Rider',
           phone: item.phone || '',
           subject: item.subject || 'Feedback',
