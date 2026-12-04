@@ -20,6 +20,7 @@ import {
 import { SecurityCenterPanel } from './components/SecurityCenterPanel';
 import { ServiceAreasPanel } from './components/ServiceAreasPanel';
 import { SessionLockModal } from './components/SessionLockModal';
+import { StoreApplicationsPanel } from './components/StoreApplicationsPanel';
 import { SmartAutoSettlePanel } from './components/SmartAutoSettlePanel';
 import { SmartInsightsCard } from './components/SmartInsightsCard';
 import { SystemHealthCard } from './components/SystemHealthCard';
@@ -112,6 +113,7 @@ const PANEL_TITLES: Record<AdminPanelId, string> = {
   'rider-payouts': 'Rider Earnings Disbursals',
   settlements: 'Rider COD Cash Settlements',
   'store-payouts': 'Store Payout Requests',
+  'store-applications': 'Store Partner Applications',
   stores: 'Stores Full Details & Catalog Control',
   delivery: 'Fleet GPS Radar, Ratings & Rider Manager',
   customers: 'Customers, Wallets, Referrals & Spam Guard',
@@ -3388,6 +3390,16 @@ export default function App() {
               </li>
 
               <li
+                className={`nav-item ${activePanel === 'store-applications' ? 'active' : ''}`}
+                onClick={() => switchPanel('store-applications')}
+              >
+                <div className="nav-item-content">
+                  <i className="fa-solid fa-file-circle-check" style={{ color: '#0d9488' }}></i>{' '}
+                  <span>Store Applications</span>
+                </div>
+              </li>
+
+              <li
                 className={`nav-item ${activePanel === 'stores' ? 'active' : ''}`}
                 onClick={() => switchPanel('stores')}
               >
@@ -5852,6 +5864,14 @@ export default function App() {
                   </table>
                 </div>
               </div>
+            </section>
+
+            {/* Store partner onboarding applications are reviewed separately from store profile activation. */}
+            <section
+              id="panel-store-applications"
+              className={`panel-section ${activePanel === 'store-applications' ? 'active' : ''}`}
+            >
+              <StoreApplicationsPanel active={activePanel === 'store-applications'} onToast={showToast} />
             </section>
 
             {/* SECTION 8: STORES DIRECTORY & CATALOGS */}
