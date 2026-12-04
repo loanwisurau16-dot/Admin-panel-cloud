@@ -2,6 +2,54 @@ import React, { useEffect, useState } from 'react';
 import { setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
 import { AdminSettings, CategoryConfig, DEFAULT_CATEGORIES } from '../types';
 import { sanitizeText } from '../utils/helpers';
+
+const CMS_PUBLIC_SETTING_KEYS = [
+  'appBrandName','expressEtaText','expressLocalBadge','searchPlaceholder',
+  'themePrimaryColor','themeAccentColor','themeBgColor','heroTitle','heroSubtitle',
+  'heroTag','heroEmoji','extraBannerText','customBannerImageUrl','freeDeliveryAbove',
+  'deliveryCharge','minOrderAmount','handlingFee','activeCouponCode','activeCouponDiscount',
+  'couponMinOrder','upiId','referrerBonus','refereeBonus','allowCod','allowUpi',
+  'allowCoupons','allowVoiceSearch','allowReferrals','showHeroBanner','maintenanceMode',
+  'maintenanceMessage','announcementActive','announcementText','allowCardPayment',
+  'allowWalletPayment','allowCashback','allowChutkiPlus','allowDeliveryQr',
+  'allowFavoriteStores','allowRefundRequests','allowRiderTip','allowScheduledDelivery',
+  'allowStoreQuickAdd','allowStoreRatings','blockCodForFlaggedUsers','enforceStockLimits',
+  'prioritizeNearbyStores','showStockBadges','strictAntiScamShield','cashbackPercent',
+  'codMaxOrderAmount','maxActiveOrdersPerUser','nearbyRadiusKm','plusPlanPrice',
+  'plusValidityDays','spamAutoBlockThreshold','actionCooldownMs','customDeliverySlots',
+  'riderTipOptions',
+] as const;
+
+const CONTROLS_PUBLIC_SETTING_KEYS = [
+  'minCustomerDeposit','maxCustomerDeposit','minCustomerWithdraw','maxCustomerWithdraw',
+  'minRiderPayout','maxRiderPayout','minRiderCodDeposit','maxRiderCodDeposit',
+  'minStorePayout','maxStorePayout','commissionPercent','storeAnnouncement',
+  'allowStoreProductEdit','allowStoreQuickSeed','riderBaseFee','maxRiderCashLimit',
+  'riderAcceptTimeoutSec','riderAnnouncement','distanceEarningsEnabled',
+  'riderPerKmRate','riderDistanceBasePay','riderBaseDistanceKm','riderMinTripEarning',
+  'distanceRoadMultiplier','dailyTripTarget','dailyBonusAmount','requireDeliveryPhoto',
+  'requireAgreementAcceptance','agreementVersion','agreementTitle','agreementContent',
+  'agreementUrl','privacyPolicyTitle','privacyPolicyContent','privacyPolicyUrl',
+  'agreementUpdatedAt','allowRiderPassTrip','allowRiderSos','supportPhone',
+  'supportWhatsapp','supportEmail','supportHours',
+] as const;
+
+async function saveAdminSettingsAndPublishPublic(
+  payload: AdminSettings,
+  publicKeys: readonly string[]
+): Promise<void> {
+  const record = payload as unknown as Record<string, unknown>;
+  const publicProjection: Record<string, unknown> = {};
+  for (const key of publicKeys) {
+    if (Object.prototype.hasOwnProperty.call(record, key)) {
+      publicProjection[key] = record[key];
+    }
+  }
+  // Save the full Admin configuration first, then publish only an explicit
+  // customer/rider/store-safe projection. Private risk/freeze controls stay Admin-only.
+  await updateAdminDocument('admin/settings', record);
+  await updateAdminDocument('publicSettings', publicProjection);
+}
 import { DialogConfig } from './ActionDialogModal';
 
 interface CmsAndControlsProps {
@@ -249,9 +297,9 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       updatedAt: Date.now(),
     };
 
-    updateAdminDocument('admin/settings', payload as unknown as Record<string, unknown>)
+    saveAdminSettingsAndPublishPublic(payload, CMS_PUBLIC_SETTING_KEYS)
       .then(() =>
-        onToast('🎉 Customer App UI, Referral & Rules published live!', 'success')
+        onToast('🎉 Customer App settings saved and published to active panels!', 'success')
       )
       .catch((error: unknown) => {
         console.error('Failed to publish Customer App settings:', error);
@@ -1361,9 +1409,9 @@ export const ControlsPanel: React.FC<{
         : { fleetCodPayoutFreezeActive: false }),
       updatedAt: Date.now(),
     };
-    updateAdminDocument('admin/settings', payload as unknown as Record<string, unknown>)
+    saveAdminSettingsAndPublishPublic(payload, CONTROLS_PUBLIC_SETTING_KEYS)
       .then(() =>
-        onToast('🎛️ All Limits & Panel Controls synced live!', 'success')
+        onToast('🎛️ Limits saved and published to active panels!', 'success')
       )
       .catch((error: unknown) => {
         console.error('Failed to sync Admin controls:', error);
