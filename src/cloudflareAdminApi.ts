@@ -67,6 +67,39 @@ export async function listAdminDocuments(prefix: 'admin/' | 'publicSettings'): P
 }
 
 
+export interface StoreApplicationRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  cuisine: string;
+  address: string;
+  upi_id: string;
+  latitude: number;
+  longitude: number;
+  status: string;
+  created_at: string;
+  reviewed_at?: string | null;
+}
+
+export async function getStoreApplications(): Promise<StoreApplicationRecord[]> {
+  const result = await request<{ success: boolean; applications?: StoreApplicationRecord[] }>(
+    '/api/admin/store-applications',
+    { method: 'GET' }
+  );
+  return result.applications || [];
+}
+
+export async function reviewStoreApplication(
+  applicationId: string,
+  decision: 'APPROVE' | 'REJECT'
+): Promise<void> {
+  await request('/api/admin/store-applications/review', {
+    method: 'POST',
+    body: JSON.stringify({ application_id: applicationId, decision }),
+  });
+}
+
 export async function adminAction<T = Record<string, unknown>>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
   return request<T>('/api/admin/actions', {
     method: 'POST',
