@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { cloudflareLogin } from '../cloudflareAuth';
+import { cloudflareLogin, CloudflareAuthError } from '../cloudflareAuth';
 import {
   getLoginGuardState,
   logSecurityEvent,
@@ -53,10 +53,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setGuard(getLoginGuardState());
       onAuthenticated({ email: user.email, id: user.id });
     } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Admin login failed unexpectedly.';
+
+      // Only an explicit HTTP 401 means the password was rejected.
+      // Network failures, D1 quota errors, 5xx responses and role errors
+      // must never consume the administrator's failed-password attempts.
+      if (!(err instanceof CloudflareAuthError) || err.status !== 401) {
+        setError(message);
+        return;
+      }
+
       const updatedGuard = recordFailedLoginAttempt();
       setGuard(updatedGuard);
-      const message =
-        err instanceof Error ? err.message : 'Invalid Admin credentials.';
       if (updatedGuard.isLocked) {
         setError(
           `Security lockout triggered (${updatedGuard.maxAttempts} failed attempts). Wait ${updatedGuard.remainingSeconds}s.`
