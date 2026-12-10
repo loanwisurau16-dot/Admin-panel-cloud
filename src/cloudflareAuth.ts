@@ -30,7 +30,7 @@ export async function cloudflareLogin(email: string, password: string): Promise<
     });
   } catch {
     throw new CloudflareAuthError(
-      "Admin server cannot be reached right now. Cloudflare D1 has hit its daily read limit; retry after the quota resets. Your password was not counted as a failed attempt.",
+      "Unable to reach the Admin backend. Your password was not counted as a failed attempt; retry when the service is available.",
       undefined,
       "network"
     );
@@ -38,11 +38,9 @@ export async function cloudflareLogin(email: string, password: string): Promise<
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data?.success !== true || !data?.token) {
-    const message = data?.message || (
-      response.status >= 500
-        ? "Admin service is temporarily unavailable. Your password was not counted as a failed attempt."
-        : "Invalid Admin credentials."
-    );
+    const message = response.status >= 500
+      ? `Admin service is temporarily unavailable (HTTP ${response.status}). Your password was not counted as a failed attempt.`
+      : data?.message || "Invalid Admin credentials.";
     throw new CloudflareAuthError(message, response.status, "http");
   }
   if (data?.user?.role !== "admin") {
