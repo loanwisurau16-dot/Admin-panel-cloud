@@ -566,7 +566,16 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
     const syncSession = async () => {
-      const user = await verifyAdminSession();
+      let user: Awaited<ReturnType<typeof verifyAdminSession>>;
+      try {
+        user = await verifyAdminSession();
+      } catch (error) {
+        if (!mounted) return;
+        // Preserve the existing JWT and screen state during temporary D1/API failures.
+        setAuthError(error instanceof Error ? error.message : 'Admin service is temporarily unavailable.');
+        setAuthChecked(true);
+        return;
+      }
       if (!mounted) return;
       if (user) {
         const email = user.email || 'Admin';
@@ -576,6 +585,7 @@ export default function App() {
         lastActivityRef.current = Date.now();
       } else {
         setAuthUser(null);
+        setAuthError('');
         setAuthChecked(true);
         setIsTerminalLocked(false);
         setState(INITIAL_STATE);
@@ -1206,18 +1216,33 @@ export default function App() {
     if (!authUser) return;
     let cancelled = false;
     let inFlight = false;
+    // Initial hydration above already loads Riders and dashboard data once.
+    // Keep their polling slower to protect the shared D1 daily read budget.
+    let lastRidersRefreshAt = Date.now();
+    let lastDashboardRefreshAt = Date.now();
     const refreshAdminPanels = async () => {
       if (cancelled || inFlight || document.visibilityState !== 'visible' || !navigator.onLine) return;
       const token = getAdminToken();
       if (!token) return;
       inFlight = true;
       const headers = { Authorization: `Bearer ${token}` };
+      const startedAt = Date.now();
+      const shouldRefreshRiders = startedAt - lastRidersRefreshAt >= 60_000;
+      const shouldRefreshDashboard = startedAt - lastDashboardRefreshAt >= 10 * 60_000;
+      // Advance the schedule before requests so a quota failure does not create a retry storm.
+      if (shouldRefreshRiders) lastRidersRefreshAt = startedAt;
+      if (shouldRefreshDashboard) lastDashboardRefreshAt = startedAt;
       try {
-        const results = await Promise.allSettled([
-          fetch(`${CLOUDFLARE_API_BASE}/api/admin/orders`, { headers }),
-          fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders`, { headers }),
-          fetch(`${CLOUDFLARE_API_BASE}/api/admin/dashboard-data`, { headers }),
-        ]);
+        const requests: Promise<Response>[] = [
+          fetch(`${CLOUDFLARE_API_BASE}/api/admin/orders?limit=50`, { headers }),
+        ];
+        if (shouldRefreshRiders) {
+          requests.push(fetch(`${CLOUDFLARE_API_BASE}/api/admin/riders`, { headers }));
+        }
+        if (shouldRefreshDashboard) {
+          requests.push(fetch(`${CLOUDFLARE_API_BASE}/api/admin/dashboard-data`, { headers }));
+        }
+        const results = await Promise.allSettled(requests);
         if (cancelled) return;
 
         const readPayload = async (result: PromiseSettledResult<Response>) => {
@@ -1227,7 +1252,14 @@ export default function App() {
           const payload = await response.json().catch(() => null);
           return payload?.success === true ? payload : null;
         };
-        const [ordersPayload, ridersPayload, dashboardPayload] = await Promise.all(results.map(readPayload));
+        const ordersPayload = await readPayload(results[0]);
+        let resultIndex = 1;
+        const ridersPayload = shouldRefreshRiders
+          ? await readPayload(results[resultIndex++])
+          : null;
+        const dashboardPayload = shouldRefreshDashboard
+          ? await readPayload(results[resultIndex])
+          : null;
         if (cancelled) return;
 
         if (ordersPayload) {
@@ -1381,8 +1413,7 @@ export default function App() {
       if (document.visibilityState === 'visible') void refreshAdminPanels();
     };
     const onOnline = () => void refreshAdminPanels();
-    void refreshAdminPanels();
-    const timer = window.setInterval(() => void refreshAdminPanels(), 20000);
+    const timer = window.setInterval(() => void refreshAdminPanels(), 20_000);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('online', onOnline);
     return () => {
