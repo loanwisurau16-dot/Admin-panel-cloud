@@ -497,15 +497,19 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
     if (!manageStoreUid) return;
     const lat = Number(storeForm.lat || 26.4524);
     const lng = Number(storeForm.lng || 89.9723);
-    void adminAction('store-update', { storeId: manageStoreUid, value: {
+    void adminAction<{ is_open?: boolean; message?: string }>('store-update', { storeId: manageStoreUid, value: {
       name: sanitizeText(storeForm.name.trim()), phone: storeForm.phone.trim(),
       cuisine: sanitizeText(storeForm.cuisine.trim()), upiId: storeForm.upiId.trim(),
       hours: sanitizeText(storeForm.hours.trim()), imageUrl: storeForm.imageUrl.trim(),
       lat, lng, locationLink: `https://www.google.com/maps?q=${lat},${lng}`,
       address: sanitizeText(storeForm.address.trim()), adminNote: sanitizeText(storeForm.adminNote.trim()),
       approved: storeForm.approved, isOpen: storeForm.isOpen, suspended: storeForm.suspended,
-    }}).then(() => onToast('Store profile updated by Admin!', 'success'))
-      .catch((error) => onToast(error instanceof Error ? error.message : 'Store update failed.', 'danger'));
+    }}).then((result) => onToast(
+      result.message || (result.is_open === true
+        ? 'Store is now open.'
+        : 'Store was saved, but its effective status is still closed.'),
+      result.is_open === true ? 'success' : 'warning'
+    )).catch((error) => onToast(error instanceof Error ? error.message : 'Store update failed.', 'danger'));
   };
 
   const handleSaveProduct = (e: React.FormEvent) => {
@@ -2241,6 +2245,9 @@ export const AdminModals: React.FC<AdminModalsProps> = ({
                         />
                       </div>
                     </div>
+                    <small style={{ display: 'block', marginTop: '-4px', color: 'var(--text-muted)' }}>
+                      Admin Open/Close overrides the daily hours schedule until the next scheduled boundary. Approval and suspension rules still apply.
+                    </small>
                     <div
                       className="toggle-row"
                       style={{ borderColor: 'rgba(239,68,68,0.5)' }}
