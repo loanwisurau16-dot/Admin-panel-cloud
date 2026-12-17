@@ -141,12 +141,10 @@ function AreaCoverageMap({
     if (!container) return;
 
     const map = L.map(container, {
-      center: [DEFAULT_CENTER.lat, DEFAULT_CENTER.lng],
-      zoom: 13,
       scrollWheelZoom: true,
       zoomControl: true,
       preferCanvas: true,
-    });
+    }).setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 13);
     const layers = L.layerGroup().addTo(map);
 
     L.tileLayer(OSM_TILE_URL, {
@@ -209,6 +207,7 @@ function AreaCoverageMap({
         opacity: isSelected ? 0.95 : 0.75,
         fillColor,
         fillOpacity: isSelected ? 0.2 : zone.enabled ? 0.1 : 0.08,
+        bubblingMouseEvents: false,
       })
         .on('click', () => callbacksRef.current.onSelectZone(zone.id))
         .addTo(layers);
@@ -223,6 +222,7 @@ function AreaCoverageMap({
           [Math.max(29, (label.length * 8 + 18) / 2), 15],
           `Service area ${zone.name}`
         ),
+        bubblingMouseEvents: false,
       });
       marker.on('click', () => callbacksRef.current.onSelectZone(zone.id));
       marker.addTo(layers);
@@ -238,10 +238,10 @@ function AreaCoverageMap({
     ) {
       L.circle([draftCenter.lat, draftCenter.lng], {
         radius: Math.max(0.2, Number(draftRadiusKm || 1)) * 1000,
-        color: '#f59e0b',
+        color: draftEnabled ? '#f59e0b' : '#dc2626',
         weight: 2,
         opacity: 0.95,
-        fillColor: '#fbbf24',
+        fillColor: draftEnabled ? '#fbbf24' : '#ef4444',
         fillOpacity: 0.12,
         dashArray: '6 5',
         interactive: false,
