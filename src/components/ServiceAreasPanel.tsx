@@ -1,13 +1,6 @@
-/// <reference types="google.maps" />
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  APILoadingStatus,
-  AdvancedMarker,
-  Map as GoogleMap,
-  MapMouseEvent,
-  useApiLoadingStatus,
-  useMap,
-} from '@vis.gl/react-google-maps';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { deleteAdminDocument, setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
 import {
   AdminState,
@@ -18,9 +11,9 @@ import {
 import { calculateDistanceKm, sanitizeText } from '../utils/helpers';
 import { DialogConfig } from './ActionDialogModal';
 
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
 const DEFAULT_CENTER = { lat: 26.4524, lng: 89.9723 }; // Gossaigaon Center
-const SERVICE_MAP_ID = 'service-areas-controller-map';
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
 
 interface ServiceAreasPanelProps {
   activePanel: string;
@@ -90,99 +83,6 @@ const PRESET_ZONES: Array<Omit<ServiceAreaZone, 'updatedAt' | 'updatedBy'>> = [
   },
 ];
 
-interface GeofenceCircleLayerProps {
-  mapId: string;
-  zones: ServiceAreaZone[];
-  selectedZoneId: string | null;
-  draftZone: {
-    lat: number;
-    lng: number;
-    radiusKm: number;
-    enabled: boolean;
-  } | null;
-  onSelectZone: (zoneId: string) => void;
-}
-
-function GeofenceCircleLayer({
-  mapId,
-  zones,
-  selectedZoneId,
-  draftZone,
-  onSelectZone,
-}: GeofenceCircleLayerProps) {
-  const map = useMap(mapId);
-
-  // Sync rendered geofence circles on map
-  useEffect(() => {
-    if (!map || typeof google === 'undefined' || !google.maps) return;
-
-    const created: google.maps.Circle[] = [];
-
-    zones.forEach((zone) => {
-      const isSelected = zone.id === selectedZoneId;
-      const strokeColor = isSelected
-        ? '#38bdf8'
-        : zone.enabled
-          ? '#22c55e'
-          : '#ef4444';
-      const fillColor = isSelected
-        ? '#38bdf8'
-        : zone.enabled
-          ? '#16a34a'
-          : '#ef4444';
-
-      const circle = new google.maps.Circle({
-        map,
-        center: { lat: zone.centerLat, lng: zone.centerLng },
-        radius: Math.max(0.2, Number(zone.radiusKm || 1)) * 1000,
-        strokeColor,
-        strokeOpacity: isSelected ? 0.95 : 0.7,
-        strokeWeight: isSelected ? 2.5 : 1.5,
-        fillColor,
-        fillOpacity: isSelected ? 0.22 : zone.enabled ? 0.12 : 0.1,
-        clickable: true,
-        zIndex: isSelected ? 20 : 10,
-      });
-
-      circle.addListener('click', () => {
-        onSelectZone(zone.id);
-      });
-
-      created.push(circle);
-    });
-
-    if (draftZone) {
-      const previewCircle = new google.maps.Circle({
-        map,
-        center: { lat: draftZone.lat, lng: draftZone.lng },
-        radius: Math.max(0.2, Number(draftZone.radiusKm || 1)) * 1000,
-        strokeColor: '#fbbf24',
-        strokeOpacity: 0.95,
-        strokeWeight: 2,
-        fillColor: '#fbbf24',
-        fillOpacity: 0.16,
-        clickable: false,
-        zIndex: 30,
-      });
-      created.push(previewCircle);
-    }
-
-    return () => {
-      created.forEach((c) => c.setMap(null));
-    };
-  }, [map, zones, selectedZoneId, draftZone, onSelectZone]);
-
-  // Smooth pan when selected zone changes
-  useEffect(() => {
-    if (!map || !selectedZoneId) return;
-    const target = zones.find((z) => z.id === selectedZoneId);
-    if (!target) return;
-    map.panTo({ lat: target.centerLat, lng: target.centerLng });
-  }, [map, selectedZoneId, zones]);
-
-  return null;
-}
-
 interface AreaCoverageMapProps {
   zones: ServiceAreaZone[];
   stores: Array<[string, StoreRecord]>;
@@ -194,6 +94,26 @@ interface AreaCoverageMapProps {
   testerPoint: { lat: number; lng: number } | null;
   onMapPick: (lat: number, lng: number) => void;
   onSelectZone: (zoneId: string) => void;
+}
+
+function makeMapDivIcon(
+  className: string,
+  content: string,
+  size: [number, number],
+  anchor: [number, number],
+  ariaLabel: string
+): L.DivIcon {
+  const wrapper = document.createElement('div');
+  wrapper.className = className;
+  wrapper.textContent = content;
+  wrapper.setAttribute('role', 'img');
+  wrapper.setAttribute('aria-label', ariaLabel);
+  return L.divIcon({
+    className: 'service-area-leaflet-icon',
+    html: wrapper,
+    iconSize: size,
+    iconAnchor: anchor,
+  });
 }
 
 function AreaCoverageMap({
@@ -208,156 +128,205 @@ function AreaCoverageMap({
   onMapPick,
   onSelectZone,
 }: AreaCoverageMapProps) {
-  const loadingStatus = useApiLoadingStatus();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const callbacksRef = useRef({ pickMode, onMapPick, onSelectZone });
+
+  // Keep event handlers current without rebuilding the Leaflet map on every render.
+  callbacksRef.current = { pickMode, onMapPick, onSelectZone };
 
   useEffect(() => {
-    if (loadingStatus === APILoadingStatus.AUTH_FAILURE) {
-      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    const container = containerRef.current;
+    if (!container) return;
+
+    const map = L.map(container, {
+      center: [DEFAULT_CENTER.lat, DEFAULT_CENTER.lng],
+      zoom: 13,
+      scrollWheelZoom: true,
+      zoomControl: true,
+      preferCanvas: true,
+    });
+    const layers = L.layerGroup().addTo(map);
+
+    L.tileLayer(OSM_TILE_URL, {
+      maxZoom: 19,
+      attribution: OSM_ATTRIBUTION,
+      // Keep the browser's normal Referer and HTTP cache behavior for OSM tiles.
+    }).addTo(map);
+
+    map.on('click', (event: L.LeafletMouseEvent) => {
+      const current = callbacksRef.current;
+      if (!current.pickMode) return;
+      current.onMapPick(
+        Number(event.latlng.lat.toFixed(6)),
+        Number(event.latlng.lng.toFixed(6))
+      );
+    });
+
+    mapRef.current = map;
+    layerGroupRef.current = layers;
+
+    // Leaflet needs a size refresh after the panel becomes visible in the CMS.
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => map.invalidateSize({ pan: false }))
+      : null;
+    if (resizeObserver) resizeObserver.observe(container);
+    map.invalidateSize({ pan: false });
+
+    return () => {
+      resizeObserver?.disconnect();
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layers = layerGroupRef.current;
+    if (!map || !layers) return;
+
+    layers.clearLayers();
+
+    zones.forEach((zone) => {
+      const isSelected = zone.id === selectedZoneId;
+      const strokeColor = isSelected
+        ? '#0284c7'
+        : zone.enabled
+          ? '#16a34a'
+          : '#dc2626';
+      const fillColor = isSelected
+        ? '#38bdf8'
+        : zone.enabled
+          ? '#22c55e'
+          : '#ef4444';
+
+      L.circle([zone.centerLat, zone.centerLng], {
+        radius: Math.max(0.2, Number(zone.radiusKm || 1)) * 1000,
+        color: strokeColor,
+        weight: isSelected ? 3 : 2,
+        opacity: isSelected ? 0.95 : 0.75,
+        fillColor,
+        fillOpacity: isSelected ? 0.2 : zone.enabled ? 0.1 : 0.08,
+      })
+        .on('click', () => callbacksRef.current.onSelectZone(zone.id))
+        .addTo(layers);
+
+      const label = zone.areaCode || 'AREA';
+      const marker = L.marker([zone.centerLat, zone.centerLng], {
+        title: `${zone.name} (${zone.radiusKm} km • ${zone.enabled ? 'Active' : 'Paused'})`,
+        icon: makeMapDivIcon(
+          `zone-map-pin ${isSelected ? 'selected' : zone.enabled ? 'active' : 'paused'}`,
+          label,
+          [Math.max(58, label.length * 8 + 18), 30],
+          [Math.max(29, (label.length * 8 + 18) / 2), 15],
+          `Service area ${zone.name}`
+        ),
+      });
+      marker.on('click', () => callbacksRef.current.onSelectZone(zone.id));
+      marker.addTo(layers);
+    });
+
+    if (
+      Number.isFinite(draftCenter.lat) &&
+      Number.isFinite(draftCenter.lng) &&
+      draftCenter.lat >= -90 &&
+      draftCenter.lat <= 90 &&
+      draftCenter.lng >= -180 &&
+      draftCenter.lng <= 180
+    ) {
+      L.circle([draftCenter.lat, draftCenter.lng], {
+        radius: Math.max(0.2, Number(draftRadiusKm || 1)) * 1000,
+        color: '#f59e0b',
+        weight: 2,
+        opacity: 0.95,
+        fillColor: '#fbbf24',
+        fillOpacity: 0.12,
+        dashArray: '6 5',
+        interactive: false,
+      }).addTo(layers);
+
+      L.marker([draftCenter.lat, draftCenter.lng], {
+        title: 'Zone editor center pin',
+        icon: makeMapDivIcon('zone-draft-pin', '⌖', [28, 28], [14, 14], 'Zone editor pin'),
+        interactive: false,
+      }).addTo(layers);
     }
-  }, [loadingStatus]);
 
-  const handleMapClick = (e: MapMouseEvent) => {
-    if (!pickMode || !e.detail?.latLng) return;
-    onMapPick(
-      Number(e.detail.latLng.lat.toFixed(6)),
-      Number(e.detail.latLng.lng.toFixed(6))
-    );
-  };
+    stores.forEach(([uid, store]) => {
+      const lat = Number(store.lat);
+      const lng = Number(store.lng);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180 ||
+        (lat === 0 && lng === 0)
+      ) return;
 
-  if (
-    !MAPS_API_KEY ||
-    loadingStatus === APILoadingStatus.FAILED ||
-    loadingStatus === APILoadingStatus.AUTH_FAILURE
-  ) {
-    const mapUnavailableReason = !MAPS_API_KEY
-      ? 'Map key is missing. Add VITE_GOOGLE_MAPS_API_KEY to the Admin build environment to enable map clicks.'
-      : loadingStatus === APILoadingStatus.AUTH_FAILURE
-        ? 'Google Maps rejected the configured key. Check its Maps JavaScript API and key restrictions.'
-        : 'Google Maps could not load. Check the build key, enabled API, billing status, and browser network.';
-    return (
-      <div className="service-map-fallback">
-        <i
-          className="fa-solid fa-map-location-dot"
-          style={{ fontSize: '2rem', color: '#0284c7' }}
-        ></i>
-        <div style={{ fontWeight: 800, color: '#0f172a' }}>
-          Interactive Map Preview Unavailable
-        </div>
-        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-          {mapUnavailableReason} You can still enter latitude, longitude,
-          radius, and PIN codes manually; zone calculations and controls remain available.
-        </div>
-      </div>
-    );
-  }
+      L.marker([lat, lng], {
+        title: `Store: ${store.name || uid}`,
+        icon: makeMapDivIcon(
+          'fleet-pin fleet-pin-store service-store-map-pin',
+          '🏪',
+          [24, 24],
+          [12, 12],
+          `Store ${store.name || uid}`
+        ),
+        interactive: false,
+      }).addTo(layers);
+    });
+
+    if (testerPoint) {
+      L.marker([testerPoint.lat, testerPoint.lng], {
+        title: 'Coverage check location',
+        icon: makeMapDivIcon(
+          'service-area-tester-pin',
+          '📍',
+          [26, 26],
+          [13, 13],
+          'Coverage check location'
+        ),
+        interactive: false,
+      }).addTo(layers);
+    }
+  }, [
+    zones,
+    stores,
+    selectedZoneId,
+    draftCenter.lat,
+    draftCenter.lng,
+    draftRadiusKm,
+    draftEnabled,
+    testerPoint?.lat,
+    testerPoint?.lng,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedZoneId) return;
+    const target = zones.find((zone) => zone.id === selectedZoneId);
+    if (target) {
+      map.panTo([target.centerLat, target.centerLng], { animate: true, duration: 0.35 });
+    }
+  }, [selectedZoneId, zones]);
 
   return (
     <div className="service-map-wrapper">
-      <GoogleMap
-        id={SERVICE_MAP_ID}
-        mapId="DEMO_MAP_ID"
-        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-        defaultCenter={DEFAULT_CENTER}
-        defaultZoom={12}
-        gestureHandling="greedy"
-        disableDefaultUI={false}
-        clickableIcons={false}
-        onClick={handleMapClick}
-        style={{ width: '100%', height: '100%' }}
-      >
-        {/* Zone Centers */}
-        {zones.map((z) => (
-          <AdvancedMarker
-            key={z.id}
-            position={{ lat: z.centerLat, lng: z.centerLng }}
-            title={`${z.name} (${z.radiusKm} km • ${z.enabled ? 'Active' : 'Paused'})`}
-            zIndex={z.id === selectedZoneId ? 40 : 20}
-            onClick={() => onSelectZone(z.id)}
-          >
-            <div
-              className={`zone-map-pin ${
-                z.id === selectedZoneId
-                  ? 'selected'
-                  : z.enabled
-                    ? 'active'
-                    : 'paused'
-              }`}
-            >
-              <span>{z.areaCode || 'AREA'}</span>
-            </div>
-          </AdvancedMarker>
-        ))}
-
-        {/* Draft / Editing Marker Preview */}
-        <AdvancedMarker
-          position={draftCenter}
-          title="Zone Editor Pin"
-          zIndex={50}
-        >
-          <div className="zone-draft-pin" aria-label="Editing center pin">
-            <i className="fa-solid fa-crosshairs"></i>
-          </div>
-        </AdvancedMarker>
-
-        {/* Registered Store Pins */}
-        {stores.map(([uid, s]) => {
-          const lat = Number(s.lat);
-          const lng = Number(s.lng);
-          if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0) {
-            return null;
-          }
-          return (
-            <AdvancedMarker
-              key={`store-${uid}`}
-              position={{ lat, lng }}
-              title={`Store: ${s.name || 'Store'}`}
-              zIndex={15}
-            >
-              <div className="fleet-pin fleet-pin-store" style={{ width: '22px', height: '22px', fontSize: '0.7rem' }}>
-                <span aria-hidden="true">🏪</span>
-              </div>
-            </AdvancedMarker>
-          );
-        })}
-
-        {/* Coverage Test Point Marker */}
-        {testerPoint && (
-          <AdvancedMarker
-            position={testerPoint}
-            title="Coverage Check Location"
-            zIndex={60}
-          >
-            <div
-              className="fleet-pin"
-              style={{
-                background: '#a855f7',
-                width: '24px',
-                height: '24px',
-                fontSize: '0.75rem',
-              }}
-            >
-              <span aria-hidden="true">📍</span>
-            </div>
-          </AdvancedMarker>
-        )}
-
-        <GeofenceCircleLayer
-          mapId={SERVICE_MAP_ID}
-          zones={zones}
-          selectedZoneId={selectedZoneId}
-          draftZone={{
-            lat: draftCenter.lat,
-            lng: draftCenter.lng,
-            radiusKm: draftRadiusKm,
-            enabled: draftEnabled,
-          }}
-          onSelectZone={onSelectZone}
-        />
-      </GoogleMap>
+      <div
+        ref={containerRef}
+        className={`service-area-leaflet-map ${pickMode ? 'pick-enabled' : 'pick-disabled'}`}
+        aria-label={pickMode ? 'Map. Tap to set the zone center.' : 'Map. Zone center picking is locked.'}
+      />
+      <div className="service-area-map-hint">
+        {pickMode ? 'Tap map to set zone center' : 'Map clicks locked'}
+      </div>
     </div>
   );
 }
-
 export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
   activePanel,
   state,
