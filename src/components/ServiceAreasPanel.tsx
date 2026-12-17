@@ -229,6 +229,11 @@ function AreaCoverageMap({
     loadingStatus === APILoadingStatus.FAILED ||
     loadingStatus === APILoadingStatus.AUTH_FAILURE
   ) {
+    const mapUnavailableReason = !MAPS_API_KEY
+      ? 'Map key is missing. Add VITE_GOOGLE_MAPS_API_KEY to the Admin build environment to enable map clicks.'
+      : loadingStatus === APILoadingStatus.AUTH_FAILURE
+        ? 'Google Maps rejected the configured key. Check its Maps JavaScript API and key restrictions.'
+        : 'Google Maps could not load. Check the build key, enabled API, billing status, and browser network.';
     return (
       <div className="service-map-fallback">
         <i
@@ -239,8 +244,8 @@ function AreaCoverageMap({
           Interactive Map Preview Unavailable
         </div>
         <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-          All area coordinates, radius calculations, PIN-code checks, and live
-          zone controls continue to operate normally.
+          {mapUnavailableReason} You can still enter latitude, longitude,
+          radius, and PIN codes manually; zone calculations and controls remain available.
         </div>
       </div>
     );
@@ -360,16 +365,33 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
   onToast,
   onConfirmDialog,
 }) => {
+  // Keep the panel responsive immediately after a successful D1 write. The
+  // parent performs the initial load; local state prevents stale 0/0 KPIs until
+  // a full app reload or the next parent refresh.
+  const [localServiceAreas, setLocalServiceAreas] = useState<Record<string, ServiceAreaZone>>(
+    state.serviceAreas || {}
+  );
+  useEffect(() => {
+    setLocalServiceAreas(state.serviceAreas || {});
+  }, [state.serviceAreas]);
+
+  const [localAreaConfig, setLocalAreaConfig] = useState<ServiceAreaConfig>(
+    state.serviceAreaConfig || {}
+  );
+  useEffect(() => {
+    setLocalAreaConfig(state.serviceAreaConfig || {});
+  }, [state.serviceAreaConfig]);
+
   const zones = useMemo<ServiceAreaZone[]>(() => {
-    return Object.entries(state.serviceAreas || {})
+    return Object.entries(localServiceAreas)
       .map(([id, z]) => ({ ...z, id: z.id || id }))
       .sort((a, b) => {
         if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
         return (a.name || '').localeCompare(b.name || '');
       });
-  }, [state.serviceAreas]);
+  }, [localServiceAreas]);
 
-  const areaConfig: ServiceAreaConfig = state.serviceAreaConfig || {};
+  const areaConfig: ServiceAreaConfig = localAreaConfig;
 
   // Policy State
   const [restrictOrders, setRestrictOrders] = useState(
@@ -570,7 +592,13 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
         updatedBy: adminEmail,
       };
       await updateAdminDocument('admin/serviceAreaConfig', payload as unknown as Record<string, unknown>);
+      setLocalAreaConfig(payload);
       onToast('Service Area global delivery policy updated live!', 'success');
+    } catch (error) {
+      onToast(
+        error instanceof Error ? error.message : 'Could not save the service-area policy.',
+        'danger'
+      );
     } finally {
       setSavingPolicy(false);
     }
@@ -634,6 +662,7 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
     setSavingZone(true);
     try {
       await setAdminDocument(`admin/serviceAreas/${id}`, payload);
+      setLocalServiceAreas((previous) => ({ ...previous, [id]: payload }));
       setSelectedZoneId(id);
       setEditingId(id);
       onToast(
@@ -641,6 +670,11 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
           ? `Service Area "${cleanName}" updated live!`
           : `New Service Area "${cleanName}" created!`,
         'success'
+      );
+    } catch (error) {
+      onToast(
+        error instanceof Error ? error.message : 'Could not save this service area.',
+        'danger'
       );
     } finally {
       setSavingZone(false);
@@ -658,13 +692,25 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
         confirmLabel: 'Pause Service Area',
         confirmVariant: 'warning',
         onConfirm: async (reason) => {
-          await updateAdminDocument(`admin/serviceAreas/${zone.id}`, {
-            enabled: false,
-            pauseReason: sanitizeText(reason || ''),
-            updatedAt: Date.now(),
-            updatedBy: adminEmail,
-          });
-          onToast(`Service paused in ${zone.name}.`, 'warning');
+          try {
+            const pauseReason = sanitizeText(reason || '');
+            await updateAdminDocument(`admin/serviceAreas/${zone.id}`, {
+              enabled: false,
+              pauseReason,
+              updatedAt: Date.now(),
+              updatedBy: adminEmail,
+            });
+            setLocalServiceAreas((previous) => ({
+              ...previous,
+              [zone.id]: { ...previous[zone.id], ...zone, enabled: false, pauseReason },
+            }));
+            onToast(`Service paused in ${zone.name}.`, 'warning');
+          } catch (error) {
+            onToast(
+              error instanceof Error ? error.message : 'Could not pause this service area.',
+              'danger'
+            );
+          }
         },
       });
     } else {
@@ -674,7 +720,19 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
           updatedAt: Date.now(),
           updatedBy: adminEmail,
         })
-        .then(() => onToast(`Service resumed in ${zone.name}!`, 'success'));
+        .then(() => {
+          setLocalServiceAreas((previous) => ({
+            ...previous,
+            [zone.id]: { ...previous[zone.id], ...zone, enabled: true, pauseReason: '' },
+          }));
+          onToast(`Service resumed in ${zone.name}!`, 'success');
+        })
+        .catch((error) =>
+          onToast(
+            error instanceof Error ? error.message : 'Could not resume this service area.',
+            'danger'
+          )
+        );
     }
   };
 
@@ -686,9 +744,21 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
       confirmLabel: 'Delete Area',
       confirmVariant: 'danger',
       onConfirm: async () => {
-        await deleteAdminDocument(`admin/serviceAreas/${zone.id}`);
-        if (editingId === zone.id) resetEditor();
-        onToast(`Deleted service area "${zone.name}".`, 'info');
+        try {
+          await deleteAdminDocument(`admin/serviceAreas/${zone.id}`);
+          setLocalServiceAreas((previous) => {
+            const next = { ...previous };
+            delete next[zone.id];
+            return next;
+          });
+          if (editingId === zone.id) resetEditor();
+          onToast(`Deleted service area "${zone.name}".`, 'info');
+        } catch (error) {
+          onToast(
+            error instanceof Error ? error.message : 'Could not delete this service area.',
+            'danger'
+          );
+        }
       },
     });
   };
@@ -702,17 +772,31 @@ export const ServiceAreasPanel: React.FC<ServiceAreasPanelProps> = ({
       confirmLabel: 'Load Starter Zones',
       confirmVariant: 'primary',
       onConfirm: async () => {
-        const updates: Record<string, unknown> = {};
         const now = Date.now();
-        PRESET_ZONES.forEach((z) => {
-          updates[`admin/serviceAreas/${z.id}`] = {
-            ...z,
-            updatedAt: now,
-            updatedBy: adminEmail,
-          };
-        });
-        await Promise.all(Object.entries(updates).map(([path, value]) => setAdminDocument(path, value)));
-        onToast('Loaded 3 Gossaigaon service areas!', 'success');
+        const seededZones: ServiceAreaZone[] = PRESET_ZONES.map((zone) => ({
+          ...zone,
+          updatedAt: now,
+          updatedBy: adminEmail,
+        }));
+        try {
+          await Promise.all(
+            seededZones.map((zone) =>
+              setAdminDocument(`admin/serviceAreas/${zone.id}`, zone)
+            )
+          );
+          setLocalServiceAreas((previous) => ({
+            ...previous,
+            ...Object.fromEntries(seededZones.map((zone) => [zone.id, zone])),
+          }));
+          onToast('Loaded 3 Gossaigaon service areas!', 'success');
+        } catch (error) {
+          onToast(
+            error instanceof Error
+              ? `Starter zones could not be loaded: ${error.message}`
+              : 'Starter zones could not be loaded. Check the Admin connection and retry.',
+            'danger'
+          );
+        }
       },
     });
   };
