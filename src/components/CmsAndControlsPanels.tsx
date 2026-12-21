@@ -871,6 +871,64 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
               </div>
             </div>
 
+            <div
+              style={{
+                border: '1px solid rgba(2, 132, 199, 0.25)',
+                borderRadius: '12px',
+                padding: '12px',
+                marginTop: '10px',
+                marginBottom: '14px',
+                background: 'rgba(2, 132, 199, 0.035)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: '0.88rem' }}>🔐 Maintenance Access — Selected Customers</strong>
+                <span className="badge badge-info">{maintenanceAllowedCustomerIds.length} allowed</span>
+              </div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.76rem', margin: '6px 0 10px' }}>
+                Maintenance ON hone par sirf yahan selected active customers app access kar sakenge. Ye list private Admin settings mein save hoti hai; Customer App ko allow-list share nahi hoti.
+              </p>
+              <input
+                type="search"
+                className="form-input"
+                value={maintenanceCustomerSearch}
+                onChange={(e) => setMaintenanceCustomerSearch(e.target.value)}
+                placeholder="Search customer by name, phone, email or ID..."
+                aria-label="Search maintenance access customers"
+                style={{ marginBottom: '8px' }}
+              />
+              <div style={{ maxHeight: '260px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '9px', background: 'var(--card-bg, #fff)' }}>
+                {filteredMaintenanceCustomers.length === 0 ? (
+                  <div style={{ padding: '14px', color: 'var(--text-muted)', fontSize: '0.8rem' }}>No active customers match this search.</div>
+                ) : filteredMaintenanceCustomers.map(([uid, customer]) => {
+                  const checked = maintenanceAllowedCustomerIds.includes(uid);
+                  return (
+                    <label key={uid} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => setMaintenanceAllowedCustomerIds((current) =>
+                          e.target.checked
+                            ? Array.from(new Set([...current, uid]))
+                            : current.filter((id) => id !== uid)
+                        )}
+                      />
+                      <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <strong style={{ fontSize: '0.81rem', overflowWrap: 'anywhere' }}>{customer.name || 'Customer'}</strong>
+                        <small style={{ color: 'var(--text-muted)', fontSize: '0.7rem', overflowWrap: 'anywhere' }}>
+                          {[customer.phone, customer.email, 'ID …' + uid.slice(-8)].filter(Boolean).join(' • ')}
+                        </small>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+                <small style={{ color: 'var(--text-muted)' }}>Changes take effect after tapping Save CMS Settings below.</small>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setMaintenanceAllowedCustomerIds([])} disabled={maintenanceAllowedCustomerIds.length === 0}>Clear access list</button>
+              </div>
+            </div>
+
             <h4 style={{ color: '#0284c7', fontSize: '0.85rem', textTransform: 'uppercase', margin: '1.25rem 0 0.75rem' }}>
               5. Advanced Customer Features, Limits &amp; Anti-Scam Controls
             </h4>
