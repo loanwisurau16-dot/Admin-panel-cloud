@@ -924,7 +924,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
                 })}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
-                <small style={{ color: 'var(--text-muted)' }}>Changes take effect after tapping Save CMS Settings below.</small>
+                <small style={{ color: 'var(--text-muted)' }}>Changes take effect after tapping Save & Publish Customer App Customizations below.</small>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setMaintenanceAllowedCustomerIds([])} disabled={maintenanceAllowedCustomerIds.length === 0}>Clear access list</button>
               </div>
             </div>
