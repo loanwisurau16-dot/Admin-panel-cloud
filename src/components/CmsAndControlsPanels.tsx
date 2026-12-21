@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { setAdminDocument, updateAdminDocument } from '../cloudflareAdminApi';
-import { AdminSettings, CategoryConfig, DEFAULT_CATEGORIES } from '../types';
+import { AdminSettings, CategoryConfig, CustomerRecord, DEFAULT_CATEGORIES } from '../types';
 import { sanitizeText } from '../utils/helpers';
 
 const CMS_PUBLIC_SETTING_KEYS = [
@@ -60,6 +60,7 @@ import { DialogConfig } from './ActionDialogModal';
 interface CmsAndControlsProps {
   activePanel: string;
   settings: AdminSettings;
+  customers: Record<string, CustomerRecord>;
   onToast: (msg: string, type?: 'success' | 'danger' | 'info' | 'warning') => void;
   onConfirmDialog: (cfg: DialogConfig) => void;
 }
@@ -67,6 +68,7 @@ interface CmsAndControlsProps {
 export const CmsPanel: React.FC<CmsAndControlsProps> = ({
   activePanel,
   settings,
+  customers,
   onToast,
   onConfirmDialog,
 }) => {
@@ -133,6 +135,8 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
     riderTipOptions: '10, 20, 30, 50',
   });
 
+  const [maintenanceCustomerSearch, setMaintenanceCustomerSearch] = useState('');
+  const [maintenanceAllowedCustomerIds, setMaintenanceAllowedCustomerIds] = useState<string[]>([]);
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [catEditIndex, setCatEditIndex] = useState(-1);
   const [catForm, setCatForm] = useState({
@@ -144,6 +148,11 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
   });
 
   useEffect(() => {
+    setMaintenanceAllowedCustomerIds(
+      Array.isArray(settings.maintenanceAllowedCustomerIds)
+        ? settings.maintenanceAllowedCustomerIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        : []
+    );
     setCms({
       appBrandName: settings.appBrandName || 'Gossaigaon Bazar',
       expressEtaText: settings.expressEtaText || '⚡ 15 MINS EXPRESS',
@@ -227,6 +236,16 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       ? settings.customCategories
       : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
 
+  const filteredMaintenanceCustomers = Object.entries(customers || {})
+    .filter(([uid, customer]) => {
+      if (customer.status === 'blocked' || customer.banned === true || customer.blocked === true) return false;
+      const q = maintenanceCustomerSearch.trim().toLowerCase();
+      if (!q) return true;
+      return [uid, customer.name || '', customer.email || '', customer.phone || '']
+        .some((value) => String(value).toLowerCase().includes(q));
+    })
+    .sort((a, b) => (a[1].name || '').localeCompare(b[1].name || ''));
+
   const handleSaveCms = (e: React.FormEvent) => {
     e.preventDefault();
     const plusPrice = Number(cms.plusPlanPrice);
@@ -271,6 +290,7 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       showHeroBanner: cms.showHeroBanner,
       maintenanceMode: cms.maintenanceMode,
       maintenanceMessage: sanitizeText(cms.maintenanceMessage.trim()),
+      maintenanceAllowedCustomerIds: Array.from(new Set(maintenanceAllowedCustomerIds.map((id) => id.trim()).filter(Boolean))),
       announcementActive: cms.announcementActive,
       announcementText: sanitizeText(cms.announcementText.trim()),
       allowCardPayment: false,
