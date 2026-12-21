@@ -143,6 +143,8 @@ export interface CustomerRecord {
   walletBalance?: number;
   referralCode?: string;
   blocked?: boolean;
+  banned?: boolean;
+  status?: string;
   restrictionStatus?: 'ACTIVE' | 'LIFTED';
   restrictionType?: 'FULL_ACCOUNT';
   restrictionReason?: string;
@@ -265,6 +267,8 @@ export interface AdminSettings {
   showHeroBanner?: boolean;
   maintenanceMode?: boolean;
   maintenanceMessage?: string;
+  /** Private Admin-only customer IDs allowed through Customer App maintenance mode. */
+  maintenanceAllowedCustomerIds?: string[];
   announcementActive?: boolean;
   announcementText?: string;
   customCategories?: CategoryConfig[];
