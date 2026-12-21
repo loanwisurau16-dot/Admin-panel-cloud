@@ -8,7 +8,7 @@ const CMS_PUBLIC_SETTING_KEYS = [
   'themePrimaryColor','themeAccentColor','themeBgColor','heroTitle','heroSubtitle',
   'heroTag','heroEmoji','extraBannerText','customBannerImageUrl','freeDeliveryAbove',
   'deliveryCharge','minOrderAmount','handlingFee','activeCouponCode','activeCouponDiscount',
-  'couponMinOrder','upiId','referrerBonus','refereeBonus','allowCod','allowUpi',
+  'couponMinOrder','upiId','referrerBonus','refereeBonus','allowCod','allowUpi','allowPaytmGateway','allowFamGateway',
   'allowCoupons','allowVoiceSearch','allowReferrals','showHeroBanner','maintenanceMode',
   'maintenanceMessage','announcementActive','announcementText','customCategories','allowCardPayment',
   'allowWalletPayment','allowCashback','allowChutkiPlus','allowDeliveryQr',
@@ -98,6 +98,8 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
     refereeBonus: 25,
     allowCod: true,
     allowUpi: true,
+    allowPaytmGateway: false,
+    allowFamGateway: false,
     allowCoupons: true,
     allowVoiceSearch: true,
     allowReferrals: true,
@@ -192,6 +194,8 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
         settings.refereeBonus !== undefined ? settings.refereeBonus : 25,
       allowCod: settings.allowCod !== false,
       allowUpi: settings.allowUpi !== false,
+      allowPaytmGateway: settings.allowPaytmGateway === true,
+      allowFamGateway: settings.allowFamGateway === true,
       allowCoupons: settings.allowCoupons !== false,
       allowVoiceSearch: settings.allowVoiceSearch !== false,
       allowReferrals: settings.allowReferrals !== false,
@@ -284,6 +288,8 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
       refereeBonus: Number(cms.refereeBonus || 0),
       allowCod: cms.allowCod,
       allowUpi: cms.allowUpi,
+      allowPaytmGateway: cms.allowPaytmGateway,
+      allowFamGateway: cms.allowFamGateway,
       allowCoupons: cms.allowCoupons,
       allowVoiceSearch: cms.allowVoiceSearch,
       allowReferrals: cms.allowReferrals,
@@ -802,6 +808,24 @@ export const CmsPanel: React.FC<CmsAndControlsProps> = ({
                   id="cms-allow-upi"
                   checked={cms.allowUpi}
                   onChange={(e) => setCms({ ...cms, allowUpi: e.target.checked })}
+                />
+              </div>
+              <div className="toggle-row">
+                <label htmlFor="cms-allow-paytm">🏦 Enable Paytm Gateway</label>
+                <input
+                  type="checkbox"
+                  id="cms-allow-paytm"
+                  checked={cms.allowPaytmGateway}
+                  onChange={(e) => setCms({ ...cms, allowPaytmGateway: e.target.checked })}
+                />
+              </div>
+              <div className="toggle-row">
+                <label htmlFor="cms-allow-famgateway">🟢 Enable FamGateway / FamPay UPI</label>
+                <input
+                  type="checkbox"
+                  id="cms-allow-famgateway"
+                  checked={cms.allowFamGateway}
+                  onChange={(e) => setCms({ ...cms, allowFamGateway: e.target.checked })}
                 />
               </div>
               <div className="toggle-row">
