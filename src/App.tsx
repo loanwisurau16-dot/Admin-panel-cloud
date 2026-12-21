@@ -4191,6 +4191,7 @@ export default function App() {
             <CmsPanel
               activePanel={activePanel}
               settings={state.settings}
+              customers={state.customers}
               onToast={showToast}
               onConfirmDialog={setDialogConfig}
             />
