@@ -261,6 +261,8 @@ export interface AdminSettings {
   refereeBonus?: number;
   allowCod?: boolean;
   allowUpi?: boolean;
+  allowPaytmGateway?: boolean;
+  allowFamGateway?: boolean;
   allowCoupons?: boolean;
   allowVoiceSearch?: boolean;
   allowReferrals?: boolean;
