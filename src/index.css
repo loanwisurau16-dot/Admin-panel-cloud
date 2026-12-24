@@ -2584,3 +2584,114 @@ tr.row-selected td {
     width: 100%;
   }
 }
+
+
+/* Second pass: make long configuration screens easier to scan and save */
+#app-cms-form,
+#all-panel-controls-form {
+  min-width: 0;
+}
+
+#app-cms-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+#app-cms-form > h4 {
+  position: relative;
+  margin-top: 0.35rem !important;
+  margin-bottom: 0.1rem !important;
+}
+
+#app-cms-form > h4 + div {
+  margin-bottom: 0.65rem !important;
+  padding: 0.9rem;
+  border: 1px solid #edf1f5;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+
+#app-cms-form .form-group label,
+#all-panel-controls-form .form-group label {
+  min-height: 1.2em;
+}
+
+#app-cms-form .form-input,
+#all-panel-controls-form .form-input,
+#all-panel-controls-form textarea {
+  width: 100%;
+}
+
+#all-panel-controls-form > .card {
+  overflow: clip;
+}
+
+#all-panel-controls-form > .card .card-title {
+  min-height: 38px;
+}
+
+#all-panel-controls-form > .card .card-title i {
+  width: 18px;
+  text-align: center;
+}
+
+#app-cms-form > button[type="submit"],
+#all-panel-controls-form > button[type="submit"] {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  align-self: flex-start;
+  min-height: 46px;
+  padding-inline: 1.25rem;
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 12px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+}
+
+.panel-section.active .table-responsive {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.panel-section.active .table-responsive th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.panel-section.active :where(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
+  max-width: 100%;
+}
+
+.panel-section.active :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--primary);
+}
+
+.panel-section.active :where(button, .btn) {
+  line-height: 1.25;
+}
+
+.panel-section.active :where(.btn, button):disabled {
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  #app-cms-form > h4 + div {
+    padding: 0.75rem;
+  }
+
+  #app-cms-form > button[type="submit"],
+  #all-panel-controls-form > button[type="submit"] {
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .panel-section.active .card-title {
+    align-items: flex-start;
+  }
+
+  .panel-section.active .card-title > small {
+    width: 100%;
+  }
+}
