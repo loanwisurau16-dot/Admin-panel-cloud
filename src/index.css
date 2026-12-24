@@ -2695,3 +2695,405 @@ tr.row-selected td {
     width: 100%;
   }
 }
+
+
+/* Operational panels: consistent filters, tables, metrics and action rows */
+#panel-orders,
+#panel-upi,
+#panel-wallet-requests,
+#panel-rider-payouts,
+#panel-settlements,
+#panel-store-payouts,
+#panel-stores,
+#panel-delivery,
+#panel-customers,
+#panel-feedbacks,
+#panel-reports,
+#panel-product-approvals,
+#panel-service-areas,
+#panel-security {
+  min-width: 0;
+}
+
+#panel-orders .filters-bar,
+#panel-stores .filters-bar,
+#panel-delivery .filters-bar,
+#panel-customers .filters-bar,
+#panel-feedbacks .filters-bar,
+#panel-security .filters-bar,
+#panel-product-approvals .filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0.25rem 0 0.55rem;
+  margin-bottom: 0.85rem;
+}
+
+#panel-orders .filters-bar .form-input,
+#panel-stores .card-title .form-input,
+#panel-delivery .card-title .form-input,
+#panel-customers .card-title .form-input,
+#panel-security .filters-bar .form-input,
+#panel-product-approvals .filters-bar .form-input {
+  flex: 1 1 230px;
+  width: min(100%, 320px);
+  max-width: 320px !important;
+  min-height: 42px;
+}
+
+#panel-orders .filter-chip,
+#panel-stores .filter-chip,
+#panel-delivery .filter-chip,
+#panel-customers .filter-chip,
+#panel-feedbacks .filter-chip,
+#panel-security .filter-chip,
+#panel-product-approvals .filter-chip {
+  flex: 0 0 auto;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+#panel-orders .orders-grid-multi {
+  align-items: stretch;
+  gap: 14px;
+}
+
+#panel-orders .orders-grid-multi > * {
+  min-width: 0;
+}
+
+#panel-orders .filters-bar,
+#panel-stores .filters-bar,
+#panel-delivery .filters-bar,
+#panel-customers .filters-bar,
+#panel-feedbacks .filters-bar,
+#panel-security .filters-bar,
+#panel-product-approvals .filters-bar {
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+#panel-upi .table-responsive,
+#panel-wallet-requests .table-responsive,
+#panel-rider-payouts .table-responsive,
+#panel-settlements .table-responsive,
+#panel-store-payouts .table-responsive,
+#panel-stores .table-responsive,
+#panel-delivery .table-responsive,
+#panel-customers .table-responsive,
+#panel-feedbacks .table-responsive,
+#panel-reports .table-responsive,
+#panel-product-approvals .table-responsive,
+#panel-security .table-responsive,
+#panel-service-areas .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  overscroll-behavior-x: contain;
+}
+
+#panel-upi .table-responsive table,
+#panel-wallet-requests .table-responsive table,
+#panel-rider-payouts .table-responsive table,
+#panel-settlements .table-responsive table,
+#panel-store-payouts .table-responsive table,
+#panel-stores .table-responsive table,
+#panel-delivery .table-responsive table,
+#panel-customers .table-responsive table,
+#panel-feedbacks .table-responsive table,
+#panel-reports .table-responsive table,
+#panel-product-approvals .table-responsive table,
+#panel-security .table-responsive table,
+#panel-service-areas .table-responsive table {
+  min-width: 680px;
+}
+
+#panel-upi .table-responsive th,
+#panel-wallet-requests .table-responsive th,
+#panel-rider-payouts .table-responsive th,
+#panel-settlements .table-responsive th,
+#panel-store-payouts .table-responsive th,
+#panel-stores .table-responsive th,
+#panel-delivery .table-responsive th,
+#panel-customers .table-responsive th,
+#panel-feedbacks .table-responsive th,
+#panel-reports .table-responsive th,
+#panel-product-approvals .table-responsive th,
+#panel-security .table-responsive th,
+#panel-service-areas .table-responsive th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8fafc;
+}
+
+#panel-upi .table-responsive td,
+#panel-wallet-requests .table-responsive td,
+#panel-rider-payouts .table-responsive td,
+#panel-settlements .table-responsive td,
+#panel-store-payouts .table-responsive td,
+#panel-stores .table-responsive td,
+#panel-delivery .table-responsive td,
+#panel-customers .table-responsive td,
+#panel-feedbacks .table-responsive td,
+#panel-reports .table-responsive td,
+#panel-product-approvals .table-responsive td,
+#panel-security .table-responsive td,
+#panel-service-areas .table-responsive td {
+  vertical-align: middle;
+}
+
+#panel-stores .card-title,
+#panel-delivery .card-title,
+#panel-customers .card-title {
+  align-items: center;
+}
+
+#panel-stores .card-title .form-input,
+#panel-delivery .card-title .form-input,
+#panel-customers .card-title .form-input {
+  margin-left: auto;
+}
+
+#panel-stores .table-responsive td:last-child > div,
+#panel-delivery .table-responsive td:last-child > div,
+#panel-customers .table-responsive td:last-child > div,
+#panel-security .table-responsive td:last-child > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#panel-stores .table-responsive td:last-child .btn,
+#panel-delivery .table-responsive td:last-child .btn,
+#panel-customers .table-responsive td:last-child .btn,
+#panel-security .table-responsive td:last-child .btn {
+  white-space: nowrap;
+}
+
+#panel-product-approvals .stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+}
+
+#panel-product-approvals .stat-card,
+#panel-security .stat-card,
+#panel-service-areas .stat-card {
+  min-width: 0;
+  height: 100%;
+}
+
+#panel-service-areas .service-area-split {
+  align-items: stretch;
+  gap: 16px;
+}
+
+#panel-service-areas .service-area-split > .card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+#panel-service-areas .service-map-wrapper,
+#panel-service-areas .service-map-fallback {
+  max-width: 100%;
+}
+
+#panel-service-areas .coverage-tester-box input {
+  min-width: 0;
+}
+
+#panel-service-areas .service-map-legend {
+  gap: 10px 14px;
+}
+
+#panel-security .stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#panel-security .card-title {
+  align-items: flex-start;
+}
+
+#panel-security .card-title > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#panel-security #security-audit-log-card {
+  scroll-margin-top: 100px;
+}
+
+#panel-reports .stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+}
+
+#panel-feedbacks .card-title,
+#panel-upi .card-title,
+#panel-wallet-requests .card-title,
+#panel-rider-payouts .card-title,
+#panel-settlements .card-title,
+#panel-store-payouts .card-title {
+  align-items: center;
+}
+
+#panel-orders .card,
+#panel-upi .card,
+#panel-wallet-requests .card,
+#panel-rider-payouts .card,
+#panel-settlements .card,
+#panel-store-payouts .card,
+#panel-stores .card,
+#panel-delivery .card,
+#panel-customers .card,
+#panel-feedbacks .card,
+#panel-reports .card,
+#panel-product-approvals .card,
+#panel-service-areas .card,
+#panel-security .card {
+  min-width: 0;
+}
+
+#panel-store-applications .card {
+  margin-bottom: 0;
+}
+
+#panel-store-applications .card > div:first-child {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px solid #edf1f5;
+}
+
+#panel-store-applications .card > div:first-child h3 {
+  color: var(--text-main);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+#panel-store-applications .card > div:first-child p {
+  max-width: 700px;
+  line-height: 1.5;
+}
+
+#panel-store-applications .card > div:first-child > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#panel-store-applications .table-responsive table {
+  min-width: 850px;
+}
+
+#panel-store-applications .table-responsive th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8fafc;
+}
+
+@media (max-width: 1100px) {
+  #panel-security .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  #panel-orders .filters-bar,
+  #panel-stores .filters-bar,
+  #panel-delivery .filters-bar,
+  #panel-customers .filters-bar,
+  #panel-feedbacks .filters-bar,
+  #panel-security .filters-bar,
+  #panel-product-approvals .filters-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.7rem;
+  }
+
+  #panel-orders .filters-bar .form-input,
+  #panel-security .filters-bar .form-input,
+  #panel-product-approvals .filters-bar .form-input {
+    flex: 0 0 min(76vw, 280px);
+    width: min(76vw, 280px);
+  }
+
+  #panel-stores .card-title,
+  #panel-delivery .card-title,
+  #panel-customers .card-title {
+    align-items: stretch;
+  }
+
+  #panel-stores .card-title .form-input,
+  #panel-delivery .card-title .form-input,
+  #panel-customers .card-title .form-input {
+    width: 100%;
+    max-width: none !important;
+    margin-left: 0;
+  }
+
+  #panel-security .stats-grid,
+  #panel-product-approvals .stats-grid,
+  #panel-service-areas .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #panel-service-areas .service-map-wrapper,
+  #panel-service-areas .service-map-fallback {
+    height: 300px;
+  }
+
+  #panel-service-areas .coverage-tester-box > div:nth-child(2) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  #panel-service-areas .coverage-tester-box > div:nth-child(2) input:last-child {
+    grid-column: 1 / -1;
+  }
+
+  #panel-store-applications .card > div:first-child {
+    align-items: stretch;
+  }
+
+  #panel-store-applications .card > div:first-child > div:last-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 420px) {
+  #panel-security .stats-grid,
+  #panel-product-approvals .stats-grid,
+  #panel-service-areas .stats-grid,
+  #panel-reports .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #panel-service-areas .service-map-wrapper,
+  #panel-service-areas .service-map-fallback {
+    height: 260px;
+  }
+
+  #panel-service-areas .coverage-tester-box > div:nth-child(2) {
+    grid-template-columns: 1fr !important;
+  }
+
+  #panel-service-areas .coverage-tester-box > div:nth-child(2) input:last-child {
+    grid-column: auto;
+  }
+}
