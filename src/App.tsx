@@ -103,24 +103,24 @@ const INITIAL_STATE: AdminState = {
 };
 
 const PANEL_TITLES: Record<AdminPanelId, string> = {
-  dashboard: 'Dashboard Overview Radar',
-  'product-approvals': '✅ Product Verification & Approval Queue',
-  cms: '🎨 Full Customer App Customizer (CMS)',
-  controls: '🎛️ All Limits & Panel Controls',
-  'service-areas': '📍 Selected Area Service Controller',
-  orders: 'All Orders (2/3 Per Row & Cancel)',
-  upi: 'UPI Verifications, Screenshots & Refunds',
-  'wallet-requests': '💳 Customer Wallet Deposits & Withdrawals',
-  'rider-payouts': 'Rider Earnings Disbursals',
-  settlements: 'Rider COD Cash Settlements',
-  'store-payouts': 'Store Payout Requests',
-  'store-applications': 'Store Partner Applications',
-  stores: 'Stores Full Details & Catalog Control',
-  delivery: 'Fleet GPS Radar, Ratings & Rider Manager',
-  customers: 'Customers, Wallets, Referrals & Spam Guard',
-  security: '🛡️ Hacker, Scam & Security Center',
-  feedbacks: '💬 All-Panel Helpline & Feedbacks',
-  reports: 'Financials & Commission Profit',
+  dashboard: 'Dashboard',
+  'product-approvals': 'Product approvals',
+  cms: 'Customer app customizer',
+  controls: 'Limits & panel controls',
+  'service-areas': 'Service area control',
+  orders: 'Orders',
+  upi: 'UPI verifications & refunds',
+  'wallet-requests': 'Customer wallets',
+  'rider-payouts': 'Rider payouts',
+  settlements: 'Rider COD settlements',
+  'store-payouts': 'Store payouts',
+  'store-applications': 'Store applications',
+  stores: 'Stores & catalogs',
+  delivery: 'Rider fleet & GPS',
+  customers: 'Customers & spam',
+  security: 'Security center',
+  feedbacks: 'Feedback & support',
+  reports: 'Reports & profit',
 };
 
 function getStatusBadge(status?: string) {
@@ -3205,7 +3205,8 @@ export default function App() {
             </div>
 
             <ul className="nav-links">
-              <li
+              <li className="nav-section-label" aria-hidden="true">OVERVIEW</li>
+<li
                 className={`nav-item ${activePanel === 'dashboard' ? 'active' : ''}`}
                 onClick={() => switchPanel('dashboard')}
               >
@@ -3214,8 +3215,8 @@ export default function App() {
                   <span>Overview Radar</span>
                 </div>
               </li>
-
-              <li
+              <li className="nav-section-label" aria-hidden="true">CATALOG & APP SETTINGS</li>
+<li
                 className={`nav-item ${activePanel === 'product-approvals' ? 'active' : ''}`}
                 onClick={() => switchPanel('product-approvals')}
               >
@@ -3233,8 +3234,7 @@ export default function App() {
                   {stats.pendingProductsCount}
                 </span>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'cms' ? 'active' : ''}`}
                 onClick={() => switchPanel('cms')}
               >
@@ -3243,7 +3243,7 @@ export default function App() {
                     className="fa-solid fa-palette"
                     style={{ color: '#ec4899' }}
                   ></i>{' '}
-                  <span>🎨 Customer Customizer</span>
+                  <span>Customer app customizer</span>
                 </div>
                 <span
                   className="nav-badge-pill"
@@ -3252,8 +3252,7 @@ export default function App() {
                   LIVE
                 </span>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'controls' ? 'active' : ''}`}
                 onClick={() => switchPanel('controls')}
               >
@@ -3262,7 +3261,7 @@ export default function App() {
                     className="fa-solid fa-sliders"
                     style={{ color: '#a855f7' }}
                   ></i>{' '}
-                  <span>🎛️ Limits &amp; Panel Ctrl</span>
+                  <span>Limits &amp; panel controls</span>
                 </div>
                 <span
                   className="nav-badge-pill"
@@ -3271,8 +3270,26 @@ export default function App() {
                   PRO
                 </span>
               </li>
-
-              <li
+<li
+                className={`nav-item ${activePanel === 'stores' ? 'active' : ''}`}
+                onClick={() => switchPanel('stores')}
+              >
+                <div className="nav-item-content">
+                  <i className="fa-solid fa-store"></i>{' '}
+                  <span>Stores &amp; Catalogs</span>
+                </div>
+              </li>
+<li
+                className={`nav-item ${activePanel === 'store-applications' ? 'active' : ''}`}
+                onClick={() => switchPanel('store-applications')}
+              >
+                <div className="nav-item-content">
+                  <i className="fa-solid fa-file-circle-check" style={{ color: '#0d9488' }}></i>{' '}
+                  <span>Store Applications</span>
+                </div>
+              </li>
+              <li className="nav-section-label" aria-hidden="true">LIVE OPERATIONS</li>
+<li
                 className={`nav-item ${activePanel === 'service-areas' ? 'active' : ''}`}
                 onClick={() => switchPanel('service-areas')}
               >
@@ -3302,14 +3319,13 @@ export default function App() {
                   }
                 </span>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'orders' ? 'active' : ''}`}
                 onClick={() => switchPanel('orders')}
               >
                 <div className="nav-item-content">
                   <i className="fa-solid fa-receipt"></i>{' '}
-                  <span>All Orders (2/3 Row)</span>
+                  <span>Orders</span>
                 </div>
                 {stats.unassignedCount > 0 && (
                   <span
@@ -3320,8 +3336,17 @@ export default function App() {
                   </span>
                 )}
               </li>
-
-              <li
+<li
+                className={`nav-item ${activePanel === 'delivery' ? 'active' : ''}`}
+                onClick={() => switchPanel('delivery')}
+              >
+                <div className="nav-item-content">
+                  <i className="fa-solid fa-motorcycle"></i>{' '}
+                  <span>Rider fleet &amp; GPS</span>
+                </div>
+              </li>
+              <li className="nav-section-label" aria-hidden="true">PAYMENTS & SETTLEMENTS</li>
+<li
                 className={`nav-item ${activePanel === 'upi' ? 'active' : ''}`}
                 onClick={() => switchPanel('upi')}
               >
@@ -3334,8 +3359,7 @@ export default function App() {
                 </div>
                 <span className="nav-badge-pill">{stats.pendingUpiCount}</span>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'wallet-requests' ? 'active' : ''}`}
                 onClick={() => switchPanel('wallet-requests')}
               >
@@ -3353,8 +3377,7 @@ export default function App() {
                   {stats.pendingWalletCount}
                 </span>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'rider-payouts' ? 'active' : ''}`}
                 onClick={() => switchPanel('rider-payouts')}
               >
@@ -3372,8 +3395,7 @@ export default function App() {
                   {stats.pendingRiderPayoutCount}
                 </span>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'settlements' ? 'active' : ''}`}
                 onClick={() => switchPanel('settlements')}
               >
@@ -3401,8 +3423,7 @@ export default function App() {
                   </span>
                 </div>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'store-payouts' ? 'active' : ''}`}
                 onClick={() => switchPanel('store-payouts')}
               >
@@ -3420,38 +3441,8 @@ export default function App() {
                   {stats.pendingStorePayoutCount}
                 </span>
               </li>
-
-              <li
-                className={`nav-item ${activePanel === 'store-applications' ? 'active' : ''}`}
-                onClick={() => switchPanel('store-applications')}
-              >
-                <div className="nav-item-content">
-                  <i className="fa-solid fa-file-circle-check" style={{ color: '#0d9488' }}></i>{' '}
-                  <span>Store Applications</span>
-                </div>
-              </li>
-
-              <li
-                className={`nav-item ${activePanel === 'stores' ? 'active' : ''}`}
-                onClick={() => switchPanel('stores')}
-              >
-                <div className="nav-item-content">
-                  <i className="fa-solid fa-store"></i>{' '}
-                  <span>Stores &amp; Catalogs</span>
-                </div>
-              </li>
-
-              <li
-                className={`nav-item ${activePanel === 'delivery' ? 'active' : ''}`}
-                onClick={() => switchPanel('delivery')}
-              >
-                <div className="nav-item-content">
-                  <i className="fa-solid fa-motorcycle"></i>{' '}
-                  <span>Riders, Ratings &amp; GPS</span>
-                </div>
-              </li>
-
-              <li
+              <li className="nav-section-label" aria-hidden="true">PEOPLE & TRUST</li>
+<li
                 className={`nav-item ${activePanel === 'customers' ? 'active' : ''}`}
                 onClick={() => switchPanel('customers')}
               >
@@ -3460,8 +3451,7 @@ export default function App() {
                   <span>Customers &amp; Spam</span>
                 </div>
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'security' ? 'active' : ''}`}
                 onClick={() => switchPanel('security')}
               >
@@ -3491,8 +3481,7 @@ export default function App() {
                   </span>
                 )}
               </li>
-
-              <li
+<li
                 className={`nav-item ${activePanel === 'feedbacks' ? 'active' : ''}`}
                 onClick={() => switchPanel('feedbacks')}
               >
@@ -3510,14 +3499,14 @@ export default function App() {
                   {stats.openFeedbackCount}
                 </span>
               </li>
-
-              <li
+              <li className="nav-section-label" aria-hidden="true">ANALYTICS</li>
+<li
                 className={`nav-item ${activePanel === 'reports' ? 'active' : ''}`}
                 onClick={() => switchPanel('reports')}
               >
                 <div className="nav-item-content">
                   <i className="fa-solid fa-chart-line"></i>{' '}
-                  <span>Financials &amp; Profit</span>
+                  <span>Reports &amp; profit</span>
                 </div>
               </li>
             </ul>
