@@ -23,6 +23,20 @@ console.error = (...args: unknown[]) => {
 
 void initNativeNotifications().then(() => refreshNotificationPermissionState());
 
+// When an already-installed PWA receives a new controller, reload the
+// running page once so the newly precached JavaScript/CSS is actually rendered.
+const hadServiceWorkerController =
+  'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
+let reloadingForControllerUpdate = false;
+
+if ('serviceWorker' in navigator && hadServiceWorkerController) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadingForControllerUpdate) return;
+    reloadingForControllerUpdate = true;
+    window.location.reload();
+  });
+}
+
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
